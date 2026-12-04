@@ -49,21 +49,14 @@ Requires Node.js 18 or later; no dependencies to install.
 
 ## Embedding in the blogs
 
-The page is published as a static file and embedded in a frame, with a full-screen button around it, in:
+The blogs show the GitHub Pages version, <https://arpe-io.github.io/SQL-Visualizer/>, in a frame with a full-screen button around it. A change pushed to `main` reaches the articles once Pages has rebuilt (about a minute, plus up to 10 minutes of browser cache): nothing to copy, no site to redeploy. Since every push to `main` goes live there, prefer a pull request for any change that is not trivial.
 
-| Site | Copy of `index.html` | Frame wrapper | Article |
-| --- | --- | --- | --- |
-| blog.arpe.io (Docusaurus) | `static/tools/sql-visualizer.html` | `src/components/ToolEmbed` | `blog/tools/2026-12-04-arpe-sql-visualizer/index.md` |
-| architecture-performance.fr (Next.js) | `public/tools/sql-visualizer.html` | `src/components/ToolEmbed.tsx` | `content/blog/20261204_arpe-sql-visualizer/index.md` |
+| Site | Frame wrapper | Article |
+| --- | --- | --- |
+| blog.arpe.io (Docusaurus) | `src/components/ToolEmbed` | `blog/tools/2026-12-04-arpe-sql-visualizer/index.md` |
+| architecture-performance.fr (Next.js) | `src/components/ToolEmbed.tsx`, and `https://arpe-io.github.io/SQL-Visualizer/` (this path only) in `frame-src` (`next.config.ts`) | `content/blog/20261204_arpe-sql-visualizer/index.md` |
 
-The copies are not linked to this repository: after a change here, copy `index.html` again to both places.
-
-```sh
-cp index.html ../ARPEIO-WebBlog/static/tools/sql-visualizer.html
-cp index.html ../ArchitectureEtPerformance-Website/public/tools/sql-visualizer.html
-```
-
-All three serve the page from the site's own origin, so the queries a visitor types stay in that site's local storage and nothing leaves the browser.
+The page still sends nothing: it only runs in the visitor's browser. Browsers keep the storage of a framed page apart for each site that embeds it, so the tabs a visitor keeps on one blog are not those of the other blog or of the GitHub Pages page.
 
 ## Changing the samples
 

@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T-SQL join visualizer</title>
+<style>
+/* VOICE: precise, quiet developer tool — the query and its wiring, nothing else.
+   IDEA: a wiring schematic — tables are components, joins are typed wires.
+   PICTURE: the live join graph on the left, the editable query on the right, linked both ways.
+   COLOUR and TYPE: white / black / signal red + one hue per join role; system sans + system mono (no web fonts: zero network requests).
+   LAYOUT: two resizable panes, explanation panel under the graph; stacks on narrow screens. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--muted:light-dark(#5f6670,#9aa1ab);
+ --line:light-dark(#e3e5e8,#2a2d31);--card:light-dark(#fff,#17191c);--soft:light-dark(#f4f5f7,#131517);
+ --red:#e4002b;--core:light-dark(#1d4ed8,#6b93ff);--opt:light-dark(#d9480f,#ff8a4c);--sub:light-dark(#7c3aed,#a78bfa);
+ --der:light-dark(#0e7490,#38bdd8);--inner:light-dark(#2b2f36,#c9ced6);--cross:var(--red);
+ --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding:10px 18px;border-top:5px solid var(--red);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+header p{margin:0;color:var(--muted);font-size:13.5px}
+.lock{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:light-dark(#0f7b4f,#3ccf8e);border:1px solid currentColor;border-radius:999px;padding:2px 10px;white-space:nowrap}
+main{flex:1;display:flex;min-height:0}
+#left{flex:0 0 55%;display:flex;flex-direction:column;min-height:0}
+#split{flex:0 0 7px;cursor:col-resize;background:var(--line);border:0;padding:0}
+#split:hover,#split:focus-visible{background:var(--red);outline:none}
+#right{flex:1;display:flex;flex-direction:column;min-height:0;background:#0d1117;color:#d7dde5}
+.bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.lg{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lg svg{width:28px;height:10px;overflow:visible}
+.dot{width:11px;height:11px;border-radius:3px;border:2px solid currentColor;display:inline-block}
+.btn{font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;min-height:30px}
+.btn:hover,.btn:focus-visible{border-color:var(--red);outline:none}
+.sp{flex:1}
+#gw{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--soft);touch-action:none;cursor:grab}
+#gw.drag{cursor:grabbing}
+#g{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.node{cursor:pointer}
+.node .box{fill:var(--card);stroke-width:1.5}
+.node text{fill:var(--ink);pointer-events:none}
+.node .t1{font-weight:700;font-size:12.5px}
+.node .t2{font:10.5px var(--mono);fill:var(--muted)}
+.node .t3{font-size:11px;font-weight:600}
+.node .t3.no{fill:var(--muted);font-weight:400;font-style:italic}
+.node:hover .box,.node.hov .box{stroke-width:2.8}
+.node.sel .box{stroke-width:3.4;filter:drop-shadow(0 3px 6px rgba(0,0,0,.28))}
+.edge .vis{fill:none;stroke-width:1.8}
+.edge .hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.edge:hover .vis,.edge.hov .vis{stroke-width:3.4}
+.edge.sel .vis{stroke-width:4}
+.badge rect{fill:var(--card);stroke-width:1}
+.badge text{font:700 9px system-ui,sans-serif}
+svg.active .node:not(.sel):not(.nb){opacity:.25}
+svg.active .edge:not(.sel):not(.nb){opacity:.08}
+svg.active .grp{opacity:.25}
+.node,.edge{transition:opacity .15s}
+.grp>rect{fill:none;stroke-dasharray:4 4;stroke-width:1.2}
+.gl.click{cursor:pointer}.gl.click:hover rect{filter:brightness(1.15)}
+.tog{cursor:pointer}.tog circle{fill:var(--card);stroke-width:1.5}.tog path{stroke-width:1.8;fill:none}.tog text{font-size:10.5px;font-weight:700}
+.tog:hover circle{fill:var(--soft);stroke-width:2.4}
+svg.cond .node .t1{font-size:12px}svg.cond .node .t3{font-size:10.5px}svg.cond .node .sm{font:400 10.5px var(--mono);fill:var(--muted)}
+.segc{display:inline-flex}.segc .btn{border-radius:0}.segc .btn:first-child{border-radius:6px 0 0 6px}.segc .btn:last-child{border-radius:0 6px 6px 0;margin-left:-1px}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:1100px){.hint{display:none}}
+.grp .gl rect{stroke:none}
+.grp .gl text{font-size:10.5px;font-weight:700;fill:#fff}
+#empty{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);text-align:center;padding:20px}
+#info{padding:4px 16px 14px;height:30%;flex:none;min-height:60px;overflow:auto;font-size:14px}
+#hsplit{flex:none;height:26px;display:flex;align-items:center;justify-content:center;gap:10px;border-top:1px solid var(--line);cursor:row-resize;touch-action:none;position:relative}
+#hsplit:hover{background:var(--soft)}#hsplit .grip{width:42px;height:4px;border-radius:2px;background:var(--line)}
+#hsplit:hover .grip{background:var(--red)}
+.itog{position:absolute;right:10px;min-height:22px;padding:1px 9px;font-size:12px;cursor:pointer}
+#left.infohid #info{display:none}#left.infohid #hsplit{cursor:default}#left.infohid #hsplit .grip{visibility:hidden}
+#info h2{margin:0 0 6px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#info p{margin:0 0 8px;max-width:80ch}
+#info ul{margin:4px 0 8px;padding-left:18px}
+#info li{margin:3px 0}
+#info code{font:12.5px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+.k{font-size:12px;color:var(--muted);font-weight:600;margin:8px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:30px}
+.chip:hover,.chip:focus-visible{border-color:var(--red);outline:none}
+.ln{font-size:12px;border:0;background:none;color:var(--core);cursor:pointer;padding:0 2px;text-decoration:underline}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;color:#fff}
+.errbox{border-left:4px solid var(--red);padding:6px 10px;background:light-dark(#fff1f2,#2a1215);margin-bottom:8px}
+</style>
+<header>
+ <h1>T-SQL join visualizer</h1>
+ <span class="lock">● Runs only in your browser — nothing is sent anywhere</span>
+ <p>Edit or paste a query on the right: the graph is rebuilt as you type. Click a table or a join to light up its code; click the code to find it in the graph.</p>
+</header>
+<main id="main">
+ <section id="left" aria-label="Join graph">
+  <div class="bar">
+   <span class="lg"><svg><line x1="0" y1="5" x2="28" y2="5" stroke="var(--inner)" stroke-width="2"/></svg>INNER</span>
+   <span class="lg"><svg><line x1="0" y1="5" x2="24" y2="5" stroke="var(--core)" stroke-width="2" stroke-dasharray="6 4"/><circle cx="25" cy="5" r="3.5" fill="var(--card)" stroke="var(--core)" stroke-width="1.6"/></svg>LEFT</span>
+   <span class="lg"><svg><line x1="0" y1="5" x2="24" y2="5" stroke="var(--opt)" stroke-width="2" stroke-dasharray="6 4"/><circle cx="25" cy="5" r="3.5" fill="var(--card)" stroke="var(--opt)" stroke-width="1.6"/></svg>RIGHT / FULL</span>
+   <span class="lg"><svg><line x1="0" y1="5" x2="28" y2="5" stroke="var(--cross)" stroke-width="2"/></svg>CROSS / APPLY</span>
+   <span class="lg"><svg><line x1="0" y1="5" x2="28" y2="5" stroke="var(--sub)" stroke-width="2" stroke-dasharray="2 4"/></svg>Subquery</span>
+   <span class="lg">○ optional side</span>
+   <span class="sp"></span>
+   <span class="lg"><i class="dot" style="color:var(--core)"></i>preserved</span>
+   <span class="lg"><i class="dot" style="color:var(--opt)"></i>optional</span>
+   <span class="lg"><i class="dot" style="color:var(--sub)"></i>subquery</span>
+   <span class="lg"><i class="dot" style="color:var(--der)"></i>CTE / derived</span>
+  </div>
+  <div class="bar"><span class="segc" role="group" aria-label="View"><button class="btn" data-mode="condensed">Condensed</button><button class="btn" data-mode="extended">Extended</button></span><button class="btn" id="xall">Expand all</button><button class="btn" id="call">Collapse all</button><button class="btn" id="fit" title="Keep the whole graph in view. Zooming or panning turns it off.">Auto-fit</button><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="rlay" title="Forget nodes moved by hand">Reset positions</button><span class="hint">Drag a table to move it (Shift: with its branch) · drag the background to pan</span><span class="sp"></span><span id="stats"></span></div>
+  <div id="gw"><svg id="g" role="img" aria-label="Join graph"><g id="vp"></g></svg><div id="empty">No tables to draw yet.</div></div>
+  <div id="hsplit" role="separator" aria-orientation="horizontal" title="Drag to resize"><span class="grip"></span><button class="btn itog" id="infotog">Hide details</button></div>
+  <div id="info" aria-live="polite"></div>
+ </section>
+ <button id="split" aria-label="Resize panes" title="Drag to resize"></button>
+<style>
+#right .bar{border-color:#222a35;color:#8b96a5}
+#right .bar b{color:#e6edf3}
+.dbtn{font-size:13px;background:#1c2430;color:#e6edf3;border:1px solid #2f3a48;border-radius:6px;padding:4px 11px;cursor:pointer;min-height:30px}
+.dbtn:hover,.dbtn:focus-visible{border-color:var(--red);outline:none}
+#ed{flex:1;display:flex;min-height:0;position:relative}
+#gut{flex:none;width:3.6em;overflow:hidden;position:relative;border-right:1px solid #1d2530;user-select:none}
+#gutin{position:absolute;left:0;right:0;top:0;padding:10px 8px 0 0;text-align:right;color:#4b5563;font:12.5px/20px var(--mono);white-space:pre}
+#edw{flex:1;position:relative;min-height:0}
+#ruler{flex:none;width:16px;position:relative;background:#0a0e14;border-left:1px solid #1d2530;cursor:pointer;touch-action:none}
+#rview{position:absolute;left:0;right:0;background:rgba(255,255,255,.13);border-top:1px solid rgba(255,255,255,.3);border-bottom:1px solid rgba(255,255,255,.3);pointer-events:none}
+.rm{position:absolute;left:3px;right:3px;border-radius:1px;pointer-events:none}
+.rm.p{background:#facc15}.rm.s{background:#38bdf8;left:5px;right:5px;opacity:.85}.rm.e{background:#ff5c5c}
+#tabs{display:flex;align-items:center;gap:6px;padding:6px 10px 0;border-bottom:1px solid #222a35;background:#0a0e14;min-height:42px}
+#tablist{display:flex;gap:2px;overflow-x:auto;min-width:0;flex:0 1 auto;scrollbar-width:thin;align-self:flex-end}
+.tab{display:flex;align-items:center;gap:4px;padding:6px 8px 6px 12px;border:1px solid transparent;border-bottom:0;border-radius:7px 7px 0 0;color:#8b96a5;cursor:pointer;white-space:nowrap;font-size:13px;max-width:240px;min-height:34px}
+.tab:hover{color:#e6edf3;background:#121821}
+.tab.act{background:#0d1117;color:#fff;border-color:#2f3a48;font-weight:600;margin-bottom:-1px;padding-bottom:7px}
+.tab:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.tn{overflow:hidden;text-overflow:ellipsis}
+.tb{border:0;background:none;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:3px 5px;border-radius:4px;opacity:.7}
+.tb:hover{opacity:1;background:#2a3442}
+.tnin{font:inherit;font-size:13px;background:#0d1117;color:#fff;border:1px solid var(--red);border-radius:4px;padding:2px 6px;width:150px}
+.tabadd{flex:none;border:1px solid #2f3a48;background:#1c2430;color:#e6edf3;border-radius:6px;width:30px;height:30px;font-size:18px;line-height:1;cursor:pointer}
+.tabadd:hover,.tabadd:focus-visible{border-color:var(--red);outline:none}
+.dbtn:disabled{opacity:.35;cursor:default}
+#toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#1c2430;color:#e6edf3;border:1px solid #2f3a48;border-radius:8px;padding:8px 10px 8px 14px;font-size:13.5px;box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:5;max-width:90%}
+#toast[hidden]{display:none}
+#right{position:relative}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:16px}
+#modal[hidden]{display:none}
+.dlg{background:var(--card);color:var(--ink);border-radius:12px;padding:20px 22px;width:min(460px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);border-top:5px solid var(--red)}
+.dlg h3{margin:0 0 4px;font-size:18px}.dlg .note{color:var(--muted);font-size:13px;margin:6px 0 10px}
+.dlg .opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer;font-size:14.5px}
+.dlg .opt:has(input:checked){border-color:var(--ink)}.dlg .opt input{width:18px;height:18px;accent-color:var(--red)}
+.mut{color:var(--muted)}
+.dlg .fn{display:grid;gap:4px;font-size:13px;color:var(--muted);margin-top:12px}
+.dlg .fn input{font:16px var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.dlg .fn input:focus{outline:2px solid var(--red);outline-offset:-1px}
+.dlg .msg{min-height:1.2em;font-size:13px;color:var(--red);margin:4px 0}
+.acts{display:flex;gap:8px;align-items:center}.acts .btn{min-height:36px;padding:6px 14px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+svg.stale #vp{pointer-events:none;opacity:.45}
+#hlnav{display:inline-flex;align-items:center;gap:6px;margin-left:10px;color:#e6edf3;font-size:12.5px}#hlnav[hidden]{display:none}
+.dbtn.nv{min-height:26px;padding:0 9px}
+#hl,#src{position:absolute;inset:0;margin:0;border:0;padding:10px 14px;font:12.5px/20px var(--mono);tab-size:4;white-space:pre;letter-spacing:0;word-spacing:0}
+#hl{overflow:hidden;color:#d7dde5;padding-bottom:60px;padding-right:60px;pointer-events:none}
+#src{overflow:auto;background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;z-index:1}
+#src::selection{background:rgba(120,160,255,.35)}
+.c1{color:#7cb7ff;font-weight:600}.c2{color:#ffa198}.c3{color:#6b7785;font-style:italic}.c4{color:#f2cc60}
+.h1{background:rgba(56,189,248,.17);border-radius:2px}
+.h2{background:rgba(250,204,21,.28);box-shadow:0 0 0 1px rgba(250,204,21,.7);border-radius:2px}
+.h3{text-decoration:wavy underline #ff5c5c;text-decoration-skip-ink:none;background:rgba(255,80,80,.18)}
+@media(max-width:820px){body{overflow:auto}main{flex-direction:column}#left{flex:none}#gw{height:58vh;flex:none}#split{display:none}#right{flex:none;height:75vh}#info{height:auto!important}#hsplit{cursor:default}}
+</style>
+ <section id="right" aria-label="SQL editor">
+  <div id="tabs"><div id="tablist" role="tablist" aria-label="Queries"></div><button id="addtab" class="tabadd" title="New query tab" aria-label="New query tab">+</button><span class="sp"></span><button class="dbtn" id="openf" title="Open a saved .json file (or a .sql file) as new tabs">Open…</button><button class="dbtn" id="savef">Save…</button><input type="file" id="fin" accept=".json,.sql,.txt,application/json" hidden></div>
+  <div class="bar"><button class="dbtn nv" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="dbtn nv" id="redo" title="Redo (Ctrl+Shift+Z / Ctrl+Y)" aria-label="Redo">↷</button><span id="hlnav" hidden><button class="dbtn nv" id="hprev" aria-label="Previous highlight" title="Previous highlight">↑</button><span id="hlpos"></span><button class="dbtn nv" id="hnext" aria-label="Next highlight" title="Next highlight">↓</button></span><span class="sp"></span><button class="dbtn" id="fmt">Format</button><button class="dbtn" id="smp">Sample</button><button class="dbtn" id="clrq">Clear</button></div>
+  <div id="ed"><div id="gut"><div id="gutin"></div></div><div id="edw"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="SQL query"></textarea></div><div id="ruler" title="Highlights in the query — click or drag to jump"><div id="rmarks"></div><div id="rview"></div></div></div>
+ <div id="toast" role="status" hidden></div>
+ </section>
+</main>
+<div id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt">
+ <h3 id="dlgt">Save to file</h3>
+ <p class="note">What should go in the file?</p>
+ <label class="opt"><input type="radio" name="scope" value="all"> All tabs <span class="mut">(<span id="nall"></span>)</span></label>
+ <label class="opt"><input type="radio" name="scope" value="cur"> Current tab only: <b id="ncur"></b></label>
+ <label class="fn">File name<input id="fname" spellcheck="false"></label>
+ <p class="note">Saved as JSON: each query with its name, folded branches and the tables you moved. Open it again with “Open…”.</p>
+ <p id="dmsg" class="msg" aria-live="polite"></p>
+ <div class="acts"><button class="btn" id="dcopy">Copy JSON</button><span class="sp"></span><button class="btn" id="dcancel">Cancel</button><button class="btn pri" id="dsave">Save</button></div>
+</div></div>
+
+<script>
+{
+/* ======================= Tokenizer & parser (pure, no DOM) ======================= */
+/*PARSER-START*/
+const KW=new Set('SELECT FROM WHERE AS ON AND OR NOT IN EXISTS INNER LEFT RIGHT FULL OUTER CROSS APPLY JOIN GROUP BY ORDER HAVING UNION ALL DISTINCT TOP WITH CASE WHEN THEN ELSE END IS NULL LIKE BETWEEN ASC DESC INTO UPDATE DELETE INSERT SET VALUES OVER PARTITION EXCEPT INTERSECT OFFSET FETCH NEXT ROWS ONLY PERCENT TIES LOOP HASH MERGE REMOTE OPTION NOLOCK ANY SOME CREATE VIEW ALTER PROCEDURE DECLARE BEGIN RETURN PIVOT UNPIVOT FOR ESCAPE COLLATE GO'.split(' '));
+const RES=new Set('SELECT FROM WHERE GROUP ORDER HAVING UNION EXCEPT INTERSECT ON JOIN INNER LEFT RIGHT FULL CROSS OUTER APPLY WITH OPTION FOR INTO AS SET WHEN THEN ELSE END AND OR NOT IN EXISTS IS NULL LIKE BETWEEN CASE OFFSET FETCH PIVOT UNPIVOT TABLESAMPLE GO VALUES UPDATE DELETE INSERT'.split(' '));
+const EXPRKW=new Set([...KW,'TRUE','FALSE','ROW','RANGE','UNBOUNDED','PRECEDING','FOLLOWING','CURRENT','INT','BIGINT','SMALLINT','TINYINT','VARCHAR','NVARCHAR','CHAR','NCHAR','DATE','DATETIME','DATETIME2','DECIMAL','NUMERIC','FLOAT','BIT','MONEY','UNIQUEIDENTIFIER','MAX']);
+const HINTS=new Set('NOLOCK READUNCOMMITTED UPDLOCK HOLDLOCK ROWLOCK TABLOCK TABLOCKX PAGLOCK NOWAIT READPAST XLOCK SERIALIZABLE INDEX FORCESEEK FORCESCAN READCOMMITTED REPEATABLEREAD SNAPSHOT NOEXPAND'.split(' '));
+
+function tokenize(s){
+ const T=[],n=s.length;let i=0;
+ while(i<n){
+  const c=s[i];
+  if(c===' '||c==='\t'||c==='\n'||c==='\r'||c==='\f'||c==='\v'||c===' '){i++;continue}
+  const st=i;let t;
+  if(c==='-'&&s[i+1]==='-'){while(i<n&&s[i]!=='\n')i++;t='com'}
+  else if(c==='/'&&s[i+1]==='*'){const e=s.indexOf('*/',i+2);i=e<0?n:e+2;t='com'}
+  else if(c==="'"||((c==='N'||c==='n')&&s[i+1]==="'")){i+=c==="'"?1:2;while(i<n){if(s[i]==="'"){if(s[i+1]==="'"){i+=2;continue}i++;break}i++}t='str'}
+  else if(c==='['){i++;while(i<n){if(s[i]===']'){if(s[i+1]===']'){i+=2;continue}i++;break}i++}t='id'}
+  else if(c==='"'){i++;while(i<n){if(s[i]==='"'){if(s[i+1]==='"'){i+=2;continue}i++;break}i++}t='id'}
+  else if(/[0-9]/.test(c)||(c==='.'&&/[0-9]/.test(s[i+1]||''))){i++;while(i<n&&/[0-9.eE]/.test(s[i]))i++;t='num'}
+  else if(/[\p{L}_@#]/u.test(c)){i++;while(i<n&&/[\p{L}\p{N}_@#$]/u.test(s[i]))i++;t='word'}
+  else{const two=s.substr(i,2);i+=['<=','>=','<>','!=','!<','!>','::','+=','-=','*=','/=','||'].includes(two)?2:1;t='op'}
+  const v=s.slice(st,i);T.push({t,v,s:st,e:i,u:t==='word'?v.toUpperCase():null});
+ }
+ return T;
+}
+
+function parseSQL(src){
+ const TOK=tokenize(src),P=TOK.filter(t=>t.t!=='com');
+ let k=0;const scopes=[],nodes=[],joins=[],notes=[];
+ const err=(msg,t)=>{t=t||P[k]||P[P.length-1]||{s:0,e:0};throw{msg,s:t.s,e:t.e}};
+ const isOp=(t,v)=>!!t&&t.t==='op'&&t.v===v, isW=(t,...w)=>!!t&&t.t==='word'&&w.includes(t.u);
+ const at=(...w)=>isW(P[k],...w), atOp=v=>isOp(P[k],v);
+ const clean=t=>t.t==='id'?(t.v[0]==='['?t.v.slice(1,-1).replace(/\]\]/g,']'):t.v.slice(1,-1).replace(/""/g,'"')):t.t==='str'?t.v.replace(/^N?'|'$/g,''):t.v;
+ const isName=t=>!!t&&(t.t==='id'||(t.t==='word'&&!RES.has(t.u)));
+ function newScope(parent,kind){const s={id:scopes.length,parent,kind,nodes:[],keys:{},refs:[],items:[],ctes:{},where:null,from:null};scopes.push(s);return s}
+ function skipParens(){if(!atOp('('))err('Expected "("');let d=0;do{const t=P[k];if(!t)err('Unclosed parenthesis',P[P.length-1]);if(isOp(t,'('))d++;else if(isOp(t,')'))d--;k++}while(d>0)}
+ function joinAt(i){
+  const t=P[i];if(!t||t.t!=='word')return null;const u=t.u;
+  if(u==='JOIN')return{n:1,type:'INNER'};
+  if(u==='CROSS'){if(isW(P[i+1],'JOIN'))return{n:2,type:'CROSS'};if(isW(P[i+1],'APPLY'))return{n:2,type:'CROSS APPLY'};return null}
+  if(u==='OUTER'&&isW(P[i+1],'APPLY'))return{n:2,type:'OUTER APPLY'};
+  if(u==='INNER'||u==='LEFT'||u==='RIGHT'||u==='FULL'){let j=i+1;if(u!=='INNER'&&isW(P[j],'OUTER'))j++;if(isW(P[j],'LOOP','HASH','MERGE','REMOTE'))j++;if(isW(P[j],'JOIN'))return{n:j-i+1,type:u}}
+  return null}
+ const stopSel=i=>{const t=P[i];return isOp(t,',')||isOp(t,';')||isW(t,'FROM','INTO','WHERE','HAVING','UNION','EXCEPT','INTERSECT','OPTION')||(isW(t,'GROUP','ORDER')&&isW(P[i+1],'BY'))};
+ const stopClause=i=>{const t=P[i];return isOp(t,';')||(isW(t,'GROUP','ORDER')&&isW(P[i+1],'BY')&&!isW(P[i-1],'WITHIN'))||isW(t,'HAVING','UNION','EXCEPT','INTERSECT','OPTION','FOR','SELECT','INSERT','UPDATE','DELETE','GO','OFFSET')};
+ const stopCond=i=>stopClause(i)||!!joinAt(i)||isW(P[i],'ON','WHERE','PIVOT','UNPIVOT')||isOp(P[i],',');
+
+ function scanExpr(scope,stop){
+  const st=k,refs=[],preds=[];let depth=0,dS=k,dR=0,aR=0,aS=k,between=false,hasOr=false,lit=false;
+  while(k<P.length){
+   const t=P[k];
+   if(depth===0&&stop(k))break;
+   if(isOp(t,'(')){
+    if(isW(P[k+1],'SELECT','WITH')){
+     const oi=k;k++;const sub=newScope(scope,'sub');parseQuery(sub);
+     if(!atOp(')'))err('Expected ")" to close the subquery');
+     const close=P[k++],pv=P[oi-1],pv2=P[oi-2];let kind='SUBQUERY',not=false;
+     if(isW(pv,'IN')){kind='IN';not=isW(pv2,'NOT')}else if(isW(pv,'EXISTS')){kind='EXISTS';not=isW(pv2,'NOT')}else if(isW(pv,'ANY','SOME','ALL'))kind=pv.u;
+     sub.pred={kind,not,s:(P[aS]&&aS<=oi?P[aS]:P[oi]).s,e:close.e,anchor:refs.slice(aR)};
+     continue}
+    depth++;k++;aS=k;aR=refs.length;continue}
+   if(isOp(t,')')){if(depth===0)break;depth--;k++;continue}
+   if(isOp(t,';'))break;
+   if(t.t==='str'||t.t==='num')lit=true;
+   if(t.t==='word'&&(t.u==='AND'||t.u==='OR')){
+    if(t.u==='AND'&&between){between=false;k++;continue}
+    if(depth===0){if(t.u==='OR')hasOr=true;preds.push({si:dS,ei:k-1,refs:refs.slice(dR)});dS=k+1;dR=refs.length}
+    aS=k+1;aR=refs.length;k++;continue}
+   if(isW(t,'BETWEEN'))between=true;
+   if(t.t==='id'||(t.t==='word'&&!EXPRKW.has(t.u))){
+    let j=k;const parts=[t];
+    while(isOp(P[j+1],'.')&&P[j+2]&&(P[j+2].t==='id'||P[j+2].t==='word'||isOp(P[j+2],'*'))){parts.push(P[j+2]);j+=2}
+    if(isOp(P[j+1],'(')){k=j+1;continue}
+    if(t.v[0]!=='@'){const r={qual:parts.length>1?parts.slice(0,-1).map(clean).join('.'):null,col:clean(parts[parts.length-1]),s:t.s,e:P[j].e,scope};refs.push(r);scope.refs.push(r)}
+    k=j+1;continue}
+   k++;
+  }
+  if(k>st)preds.push({si:dS,ei:k-1,refs:refs.slice(dR)});
+  return{s:k>st?P[st].s:null,e:k>st?P[k-1].e:null,si:st,ei:k-1,refs,preds,hasOr,lit}
+ }
+ function parseName(){
+  const st=P[k];if(!isName(st))err('Expected a table name');
+  const parts=[clean(P[k++])];
+  while(atOp('.')){k++;if(atOp('.')){parts.push('');continue}const t=P[k];if(!t||(t.t!=='id'&&t.t!=='word'))err('Expected a name after "."');parts.push(clean(t));k++}
+  return{parts,s:st.s}}
+ function parseAlias(){
+  if(at('AS')){k++;const t=P[k];if(!t||(t.t!=='id'&&t.t!=='word'&&t.t!=='str'))err('Expected an alias after AS');k++;return clean(t)}
+  if(isName(P[k])){return clean(P[k++])}
+  return null}
+ function skipHints(){for(;;){
+  if(at('WITH')&&isOp(P[k+1],'(')){k++;skipParens();continue}
+  if(atOp('(')&&P[k+1]&&HINTS.has(P[k+1].u)){skipParens();continue}
+  if(at('TABLESAMPLE')){k++;if(at('SYSTEM'))k++;skipParens();if(at('REPEATABLE')){k++;skipParens()}continue}
+  if(at('FOR')&&isW(P[k+1],'SYSTEM_TIME')){k+=2;while(P[k]&&!isName(P[k])&&!joinAt(k)&&!stopCond(k))k++;continue}
+  break}}
+ function findCTE(scope,name){const l=name.toLowerCase();for(let s=scope;s;s=s.parent)if(s.ctes[l])return s.ctes[l];return null}
+ function mkNode(scope,o){
+  const n=Object.assign({id:'n'+nodes.length,scope,refs:[],outs:[],items:[],nullable:false,argRefs:[]},o);
+  scope.nodes.push(n);nodes.push(n);
+  if(n.alias)scope.keys[n.alias.toLowerCase()]=n;
+  else if(n.parts&&n.parts.length){const p=n.parts.filter(Boolean).map(x=>x.toLowerCase());scope.keys[p.join('.')]=n;scope.keys[p[p.length-1]]=scope.keys[p[p.length-1]]||n;if(p.length>1)scope.keys[p.slice(-2).join('.')]=n}
+  return n}
+ function parsePrimary(scope){
+  const t=P[k];if(!t)err('Unexpected end of query: expected a table');
+  if(isOp(t,'(')){
+   if(isW(P[k+1],'SELECT','WITH')){
+    k++;const sub=newScope(scope,'derived');parseQuery(sub);
+    if(!atOp(')'))err('Expected ")" to close the derived table');k++;
+    const alias=parseAlias();if(atOp('('))skipParens();
+    const n=mkNode(scope,{kind:'derived',name:'(SELECT …)',short:'derived',alias,s:t.s,e:P[k-1].e,inner:sub});sub.owner=n;return{leaf:n}}
+   if(isW(P[k+1],'VALUES')){skipParens();const alias=parseAlias();if(atOp('('))skipParens();return{leaf:mkNode(scope,{kind:'values',name:'(VALUES …)',short:'values',alias,s:t.s,e:P[k-1].e})}}
+   k++;const tree=parseSource(scope);if(!atOp(')'))err('Expected ")"');k++;return tree}
+  const nm=parseName();let kind='table',args=[];
+  if(atOp('(')&&!(P[k+1]&&HINTS.has(P[k+1].u))){k++;args=scanExpr(scope,()=>false).refs;if(!atOp(')'))err('Expected ")" after function arguments');k++;kind='func'}
+  skipHints();const alias=parseAlias();if(kind==='func'&&atOp('('))skipParens();skipHints();
+  const full=nm.parts.filter(Boolean).join('.'),short=nm.parts[nm.parts.length-1];
+  const cte=kind==='table'&&nm.parts.length===1?findCTE(scope,short):null;
+  const n=mkNode(scope,{kind:cte?'cte':kind,name:full,short,parts:nm.parts,alias,s:nm.s,e:P[k-1].e,cte,argRefs:args});
+  if(at('PIVOT','UNPIVOT')){k++;skipParens();parseAlias()}
+  return{leaf:n}}
+ function mkJoin(scope,type,kw,on,left,right){const J={id:'j'+joins.length,scope,type,kw,on,left,right,nested:!right.leaf};joins.push(J);return{join:J}}
+ function parseSource(scope){
+  let left=parsePrimary(scope),j;
+  while((j=joinAt(k))){
+   const kw={s:P[k].s,e:P[k+j.n-1].e};k+=j.n;
+   if(j.type==='CROSS'||j.type.endsWith('APPLY')){left=mkJoin(scope,j.type,kw,null,left,parsePrimary(scope));continue}
+   const right=parseSource(scope);
+   if(!at('ON'))err(`Expected ON for this ${j.type} JOIN`);
+   const on=P[k++],ex=scanExpr(scope,stopCond);
+   left=mkJoin(scope,j.type,kw,{s:on.s,e:ex.e??on.e,refs:ex.refs,lit:ex.lit},left,right)}
+  return left}
+ function parseCTEs(scope){
+  k++;
+  for(;;){const nt=P[k];if(!nt||(nt.t!=='word'&&nt.t!=='id'))err('Expected a CTE name');k++;
+   const name=clean(nt);if(atOp('('))skipParens();if(!at('AS'))err('Expected AS after the CTE name');k++;
+   if(!atOp('('))err('Expected "(" after AS');k++;
+   const cs=newScope(scope,'cte');cs.name=name;scope.ctes[name.toLowerCase()]=cs;
+   parseQuery(cs);if(!atOp(')'))err('Expected ")" to close the CTE');cs.def={s:nt.s,e:P[k].e};k++;
+   if(atOp(',')){k++;continue}break}}
+ function mkItem(scope,ex){
+  const a=ex.si,b=ex.ei;let alias=null,aliasTok=null;
+  if(b-a>=1&&isW(P[b-1],'AS')){aliasTok=P[b]}
+  else if(b-a>=2&&isOp(P[a+1],'=')&&(P[a].t==='word'||P[a].t==='id'||P[a].t==='str')){aliasTok=P[a]}
+  else if(b>a&&(P[b].t==='id'||(P[b].t==='word'&&!EXPRKW.has(P[b].u)))&&!isOp(P[b-1],'.')&&!(P[b-1].t==='op'&&P[b-1].v!==')')){aliasTok=P[b]}
+  if(aliasTok){alias=clean(aliasTok);ex.refs=ex.refs.filter(r=>r.s!==aliasTok.s);scope.refs=scope.refs.filter(r=>r.s!==aliasTok.s)}
+  else if(ex.refs.length===1&&ex.refs[0].s===ex.s&&ex.refs[0].e===ex.e)alias=ex.refs[0].col;
+  const star=a===b&&isOp(P[a],'*');
+  scope.items.push({s:ex.s,e:ex.e,refs:ex.refs,alias:alias||(star?'*':null),star})}
+ function parseQuery(scope){
+  if(at('WITH'))parseCTEs(scope);
+  if(atOp('(')){k++;parseQuery(scope);if(!atOp(')'))err('Expected ")"');k++}
+  else{
+   if(!at('SELECT'))err('Expected SELECT');k++;
+   while(at('DISTINCT','ALL'))k++;
+   if(at('TOP')){k++;if(atOp('('))skipParens();else k++;if(at('PERCENT'))k++;if(at('WITH')&&isW(P[k+1],'TIES'))k+=2}
+   for(;;){const ex=scanExpr(scope,stopSel);if(ex.s==null)err('Expected a column in the SELECT list');mkItem(scope,ex);if(atOp(',')){k++;continue}break}
+   if(at('INTO')){k++;parseName()}
+   if(at('FROM')){k++;let tree=parseSource(scope);while(atOp(',')){const c=P[k++];tree=mkJoin(scope,'COMMA',{s:c.s,e:c.e},null,tree,parseSource(scope))}scope.from=tree}
+   if(at('WHERE')){k++;scope.where=scanExpr(scope,stopClause)}
+   if(at('GROUP')&&isW(P[k+1],'BY')){k+=2;scanExpr(scope,stopClause)}
+   if(at('HAVING')){k++;scanExpr(scope,stopClause)}}
+  if(at('UNION','EXCEPT','INTERSECT')){const u=P[k++];if(at('ALL'))k++;const b=newScope(scope.parent,'union');b.unionOf=scope.unionOf||scope;b.kw={s:u.s,e:u.e,v:u.u};parseQuery(b);return}
+  if(at('ORDER')&&isW(P[k+1],'BY')){k+=2;scanExpr(scope,i=>stopClause(i)&&!isW(P[i],'OFFSET'))}
+  if(at('OFFSET')){k++;scanExpr(scope,stopClause)}
+  if(at('FOR')){k++;scanExpr(scope,stopClause)}
+  if(at('OPTION')){k++;if(atOp('('))skipParens()}
+ }
+
+ // ---- statement
+ let start=-1,d=0;
+ for(let i=0;i<P.length;i++){const t=P[i];if(isOp(t,'('))d++;else if(isOp(t,')'))d--;else if(d===0&&isW(t,'SELECT')){start=i;break}else if(d===0&&isW(t,'WITH')&&isName(P[i+1])&&!HINTS.has(P[i+1].u)){start=i;break}}
+ if(start<0)err(P.length?'No SELECT statement found':'Paste a SELECT query to start',P[0]);
+ if(start>0)notes.push('Text before the first SELECT is ignored (e.g. CREATE VIEW … AS).');
+ k=start;const main=newScope(null,'main');parseQuery(main);
+ while(atOp(';')||at('GO'))k++;
+ if(k<P.length)notes.push(`Only the first statement is drawn; text from line {${P[k].s}} on is ignored.`);
+ return{TOK,P,scopes,nodes,joins,notes}
+}
+
+function analyse(src){
+ const R=parseSQL(src),{P,scopes,nodes,joins,notes}=R,edges=[],vj=[],ins=[];
+ const uniq=a=>[...new Set(a)];
+ const leaves=t=>t.leaf?[t.leaf]:[...leaves(t.join.left),...leaves(t.join.right)];
+ const disp=n=>n.alias||n.short||n.name;
+ function lookup(scope,q){const l=q.toLowerCase(),p=l.split('.');
+  for(let s=scope;s;s=s.parent){if(s.keys[l])return s.keys[l];if(p.length>1){const a=s.keys[p.slice(-2).join('.')];if(a)return a;const b=s.keys[p[p.length-1]];if(b&&!b.alias)return b}}return null}
+ for(const sc of scopes)for(const r of sc.refs){r.node=r.qual?lookup(sc,r.qual):(sc.nodes.length===1?sc.nodes[0]:null)}
+ for(const sc of scopes)for(const r of sc.refs)if(r.node)r.node.refs.push(r);
+ for(const sc of scopes)for(const it of sc.items){
+  const ns=it.star&&!it.refs.length?sc.nodes:uniq(it.refs.map(r=>r.node).filter(Boolean));
+  it.nodes=ns;ns.forEach(n=>{n.outs.push(it.alias||'expr');n.items.push(it)})}
+ const mark=(t,nl)=>{if(t.leaf){if(nl)t.leaf.nullable=true;return}const J=t.join,y=J.type;mark(J.left,nl||y==='RIGHT'||y==='FULL');mark(J.right,nl||y==='LEFT'||y==='FULL'||y==='OUTER APPLY')};
+ scopes.forEach(sc=>{if(sc.from)mark(sc.from,false)});
+ const addEdge=(a,b,J)=>{if(!a||!b||a===b)return;if(edges.some(e=>e.J===J&&((e.a===a&&e.b===b)||(e.a===b&&e.b===a))))return;
+  const y=J.type;edges.push({id:'e'+edges.length,a,b,J,optA:y==='RIGHT'||y==='FULL',optB:y==='LEFT'||y==='FULL'||y==='OUTER APPLY'})};
+ const virt=(type,scope,ranges,extra)=>{const J=Object.assign({id:'v'+vj.length,type,scope,ranges,virtual:true},extra);vj.push(J);return J};
+ const root=sc=>sc.from?leaves(sc.from)[0]:sc.nodes[0];
+ for(const J of joins){
+  const L=leaves(J.left),Rn=leaves(J.right);J.L=L;J.R=Rn;
+  if(J.type==='COMMA')continue;
+  if(!J.on){let anc=null;const rn=Rn[0];
+   const cands=[...(rn.argRefs||[]),...(rn.inner?scopes.filter(s=>{for(let p=s;p;p=p.parent)if(p===rn.inner)return true;return false}).flatMap(s=>s.refs):[])];
+   for(const r of cands)if(r.node&&L.includes(r.node)){anc=r.node;break}
+   addEdge(anc||L[L.length-1],rn,J);continue}
+  const rs=new Set(),ls=new Set();
+  for(const r of J.on.refs){if(!r.node)continue;if(Rn.includes(r.node))rs.add(r.node);else if(L.includes(r.node))ls.add(r.node)}
+  if(!rs.size)rs.add(Rn[0]);if(!ls.size)ls.add(L[0]);
+  for(const a of ls)for(const b of rs)addEdge(a,b,J)}
+ for(const sc of scopes){const w=sc.where;if(!w||w.hasOr)continue;
+  for(const pr of w.preds){const ns=uniq(pr.refs.map(r=>r.node).filter(n=>n&&n.scope===sc));
+   let cmp=false;for(let i=pr.si;i<=pr.ei;i++)if(P[i].t==='op'&&['=','<','>','<=','>=','<>','!='].includes(P[i].v))cmp=true;
+   if(ns.length===2&&cmp){const J=virt('WHERE',sc,[[P[pr.si].s,P[pr.ei].e]]);addEdge(ns[0],ns[1],J)}}}
+ for(const J of joins){if(J.type!=='COMMA')continue;
+  const ok=edges.some(e=>(J.L.includes(e.a)&&J.R.includes(e.b))||(J.L.includes(e.b)&&J.R.includes(e.a)));
+  if(!ok){addEdge(J.L[0],J.R[0],J);J.cartesian=true}}
+ const inSub=(n,sc)=>{for(let p=n.scope;p;p=p.parent)if(p===sc)return true;return false};
+ for(const sc of scopes){const r0=root(sc);
+  if(sc.kind==='sub'&&r0&&sc.pred){const pr=sc.pred;let anc=null;
+   const corr=()=>{for(const s of scopes)if(s===sc||(()=>{for(let p=s.parent;p;p=p.parent)if(p===sc)return true;return false})())for(const r of s.refs)if(r.node&&!inSub(r.node,sc))return r.node;return null};
+   const an=()=>{const a=pr.anchor.filter(r=>r.node);return a.length?a[a.length-1].node:null};
+   anc=pr.kind==='EXISTS'?(corr()||an()):(an()||corr());anc=anc||(sc.parent&&root(sc.parent));sc.anchor=anc;
+   addEdge(anc,r0,virt(pr.kind,sc,[[pr.s,pr.e]],{not:pr.not,sub:sc}))}
+  if(sc.kind==='derived'&&sc.owner&&r0)addEdge(sc.owner,r0,virt('DERIVED',sc,[[sc.owner.s,sc.owner.e]],{sub:sc}));
+  if(sc.kind==='union'&&r0)addEdge(root(sc.unionOf),r0,virt(sc.kw.v,sc,[[sc.kw.s,sc.kw.e]],{sub:sc}))}
+ for(const n of nodes)if(n.kind==='cte'&&n.cte&&!n.cte.linked&&root(n.cte)){n.cte.linked=true;addEdge(n,root(n.cte),virt('CTE',n.cte,[[n.cte.def.s,n.cte.def.e]],{sub:n.cte}))}
+
+ // ---- insights
+ const all=[...joins,...vj],cnt={};joins.forEach(J=>cnt[J.type]=(cnt[J.type]||0)+1);
+ const unres=uniq(scopes.flatMap(s=>s.refs).filter(r=>r.qual&&!r.node).map(r=>r));
+ const seenQ=new Set();for(const r of unres){const q=r.qual.toLowerCase();if(seenQ.has(q))continue;seenQ.add(q);ins.push({text:`Unknown alias <code>${esc(r.qual)}</code> (no table with that name or alias in scope).`,pos:r.s})}
+ for(const J of joins)if(J.nested&&J.on)ins.push({text:`Nested join: ${J.R.length} tables (${J.R.slice(0,4).map(n=>'<code>'+esc(disp(n))+'</code>').join(', ')}${J.R.length>4?', …':''}) are joined together first, then attached by an ON clause written after the whole block.`,J});
+ {const rj=joins.filter(J=>J.type==='RIGHT');if(rj.length)ins.push({text:`${rj.length>1?rj.length+' RIGHT JOINs make':'A RIGHT JOIN makes'} ${uniq(rj.flatMap(J=>J.L)).slice(0,4).map(n=>'<code>'+esc(disp(n))+'</code>').join(', ')} optional. Usually easier to read as LEFT JOINs with the sides swapped.`,J:rj[rj.length-1]})}
+ for(const J of joins){if(J.type!=='INNER'||!J.on||J.nested)continue;const n=J.R[0];
+  if(n.outs.length||n.kind!=='table')continue;const other=n.refs.filter(r=>!(r.s>=J.on.s&&r.e<=J.on.e));
+  if(!other.length&&edges.filter(e=>e.a===n||e.b===n).length===1)ins.push({text:`<code>${esc(disp(n))}</code> is INNER-joined but none of its columns are used: it only filters, and multiplies rows when several match. <code>EXISTS</code> would filter without duplicates.`,node:n})}
+ const grp={};for(const J of joins){if(!J.on||!J.on.lit||J.R.length!==1)continue;const n=J.R[0];if(n.kind!=='table')continue;const key=n.scope.id+'|'+n.name.toLowerCase();(grp[key]=grp[key]||[]).push(J)}
+ for(const key in grp){const g=grp[key];if(g.length>=3){const n=g[0].R[0];ins.push({text:`<code>${esc(n.name)}</code> is joined ${g.length} times, each with a constant filter (key/value pattern). A single pass with <code>MAX(CASE …) … GROUP BY</code> or <code>PIVOT</code> could replace these joins.`,J:g[0]})}}
+ for(const sc of scopes){const w=sc.where;if(!w)continue;
+  for(const pr of w.preds){let isn=false;for(let i=pr.si;i<=pr.ei;i++)if(P[i].u==='IS')isn=true;if(isn)continue;
+   const n=pr.refs.map(r=>r.node).find(n=>n&&n.nullable&&n.scope===sc);
+   if(n)ins.push({text:`The WHERE clause filters on optional table <code>${esc(disp(n))}</code>: rows where it is NULL are dropped, so its outer join behaves like an INNER JOIN.`,pos:P[pr.si].s})}}
+ for(const J of joins)if(J.cartesian)ins.push({text:`Comma join with no linking condition in WHERE: this is a Cartesian product.`,J});
+ for(const J of joins)if(J.type==='CROSS')ins.push({text:`CROSS JOIN: every row of one side is combined with every row of the other.`,J});
+ notes.forEach(t=>ins.push({text:esc(t).replace(/\{(\d+)\}/,(m,p)=>'line '+(lineOf(src,+p)))}));
+ return Object.assign(R,{edges,all,vj,ins,cnt,leaves,disp})
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function lineOf(src,pos){let n=1;for(let i=0;i<pos&&i<src.length;i++)if(src.charCodeAt(i)===10)n++;return n}
+
+/* ---- formatter ---- */
+function formatSQL(src){
+ const T=tokenize(src),I='    ';let out='',line='',lvl=0;
+ const st=[{base:0,pend:0,clause:null,cond:-1,between:false}];
+ const nc=i=>{i++;while(T[i]&&T[i].t==='com')i++;return T[i]};
+ const isW=(t,...w)=>!!t&&t.t==='word'&&w.includes(t.u);
+ const nl=l=>{if(line.trim())out+=line.replace(/\s+$/,'')+'\n';lvl=Math.max(0,l);line=I.repeat(lvl)};
+ const put=(v,sp=true)=>{if(sp&&line.trim()&&!/[(.]$/.test(line)&&!/^[,).]/.test(v))line+=' ';else if(!line.trim())line=I.repeat(lvl);line+=v};
+ function joinLen(i){const t=T[i];if(!t||t.t!=='word')return 0;const seq=[t];let j=i;while(seq.length<4){const x=nc(j);if(!x)break;seq.push(x);j=T.indexOf(x)}
+  const u=seq.map(x=>x.u);if(u[0]==='JOIN')return 1;if(u[0]==='CROSS'&&(u[1]==='JOIN'||u[1]==='APPLY'))return 2;if(u[0]==='OUTER'&&u[1]==='APPLY')return 2;
+  if(['INNER','LEFT','RIGHT','FULL'].includes(u[0])){let n=1;if(u[n]==='OUTER')n++;if(['LOOP','HASH','MERGE','REMOTE'].includes(u[n]))n++;if(u[n]==='JOIN')return n+1}return 0}
+ for(let i=0;i<T.length;i++){
+  const t=T[i],c=st[st.length-1],u=t.u;
+  if(t.t==='com'){put(t.v);if(t.v.startsWith('--'))nl(lvl);continue}
+  if(t.t==='op'&&t.v==='('){put('(');st.push({base:lvl+1,pend:0,clause:null,cond:-1,between:false});continue}
+  if(t.t==='op'&&t.v===')'){if(st.length>1)st.pop();put(')',false);continue}
+  if(t.t==='op'&&t.v===','){put(',',false);if(c.clause==='SELECT'||c.clause==='FROM'||c.clause==='WITH')nl(c.clause==='WITH'?c.base:c.base+1);continue}
+  if(t.t==='op'&&t.v===';'){put(';',false);nl(0);st.length=1;Object.assign(st[0],{pend:0,clause:null,cond:-1});continue}
+  if(t.t==='word'){
+   const jl=joinLen(i);
+   if(jl){const lv=c.base+c.pend;nl(lv);let s=[];let j=i;for(let n=0;n<jl;n++){s.push(T[j].v);if(n<jl-1)j=T.indexOf(nc(j))}put(s.join(' '));i=j;c.pend++;c.cond=-1;continue}
+   if(u==='ON'){nl(c.base+c.pend);c.cond=c.base+c.pend;c.pend=Math.max(0,c.pend-1);put(t.v);continue}
+   if(u==='WITH'&&nc(i)&&nc(i).v==='('){put(t.v);continue}
+   if(['SELECT','FROM','WHERE','HAVING','UNION','EXCEPT','INTERSECT','WITH','OPTION'].includes(u)||((u==='GROUP'||u==='ORDER')&&isW(nc(i),'BY')&&!isW(T[i-1],'WITHIN','OVER')&&!(st.length>1&&c.clause==null&&u==='ORDER'))){
+    if(u==='ORDER'&&c.clause===null&&st.length>1){put(t.v);continue}
+    nl(c.base);c.clause=u;c.pend=0;c.cond=u==='WHERE'||u==='HAVING'?c.base+1:-1;put(t.v);
+    if(u==='SELECT'){const x=nc(i);if(!(x&&x.t==='op'&&x.v==='*'&&!nc(T.indexOf(x))))nl(c.base+1)}
+    if(u==='UNION'&&isW(nc(i),'ALL')){i=T.indexOf(nc(i));put('ALL')}
+    if(u==='UNION'||u==='EXCEPT'||u==='INTERSECT')nl(c.base);
+    continue}
+   if(u==='BETWEEN')c.between=true;
+   if((u==='AND'||u==='OR')&&c.cond>=0){if(u==='AND'&&c.between){c.between=false;put(t.v);continue}nl(c.cond);put(t.v);continue}
+   if(u==='SELECT'&&st.length>1){nl(c.base);c.clause='SELECT';put(t.v);continue}
+  }
+  const fn=t.t==='op'?false:true;
+  const prev=line.trim()?line[line.length-1]:'';
+  if(t.t==='op'&&t.v==='.'){line+='.';continue}
+  if(t.t==='op'&&t.v==='('){put('(');continue}
+  put(t.v);
+  if(T[i+1]&&T[i+1].t==='op'&&T[i+1].v==='('&&t.t==='word'&&!KW.has(u)){/* function call: no space */ const x=T[i+1];line+='(';st.push({base:lvl+1,pend:0,clause:null,cond:-1,between:false});i++}
+ }
+ nl(0);return out.replace(/\n+$/,'\n');
+}
+/*PARSER-END*/
+
+/* ======================= UI ======================= */
+const SAMPLE=`SELECT        dbo.SegmentRequirement.SegmentRequirementGlobalId AS RefTournee, dbo.SegmentRequirement.ID AS Tournee, SegmentRequirement_1.SegmentRequirementGlobalId AS RefComp, SegmentRequirement_1.ID AS NumComp, SegmentRequirement_2.ID AS Groupage, md.Name AS MatiereID, EquSrc.ID AS CuveOrigine, mr.Quantity AS VolumeCuveOrigine, UOMSrc.Name AS UOM_Volume, ${Array.from({length:14},(_,i)=>`mrpv${i+1}.ValueString AS P${i+1}`).join(', ')}, dbo.Value.ValueString AS EchantillonID FROM dbo.Value RIGHT OUTER JOIN dbo.SegmentParameter ON dbo.Value.ValueGlobalId = dbo.SegmentParameter.ValueGlobalId RIGHT OUTER JOIN dbo.OperationsSchedule AS osc INNER JOIN dbo.OperationsRequest AS ore ON ore.OperationsScheduleGlobalId = osc.OperationsScheduleGlobalId AND osc.OperationsTypeGlobalId IN (SELECT OperationsTypeGlobalId FROM dbo.OperationsType WHERE (ID = 'DetailComp')) INNER JOIN dbo.SegmentRequirement ON dbo.SegmentRequirement.OperationsRequestGlobalId = ore.OperationsRequestGlobalId INNER JOIN dbo.JobOrder ON dbo.JobOrder.SegmentRequirementGlobalId = dbo.SegmentRequirement.SegmentRequirementGlobalId INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_1 ON dbo.SegmentRequirement.SegmentRequirementGlobalId = SegmentRequirement_1.ParentSegmentRequirementGlobalId INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_2 ON SegmentRequirement_1.SegmentRequirementGlobalId = SegmentRequirement_2.ParentSegmentRequirementGlobalId ON dbo.SegmentParameter.SegmentRequirementGlobalId = SegmentRequirement_1.SegmentRequirementGlobalId AND dbo.SegmentParameter.ID = 'EchantillonID' LEFT OUTER JOIN dbo.MaterialRequirement AS mr ON mr.SegmentRequirementGlobalId = SegmentRequirement_2.SegmentRequirementGlobalId LEFT OUTER JOIN dbo.MaterialDefinition AS md ON mr.MaterialDefinitionGlobalId = md.MaterialDefinitionGlobalId LEFT OUTER JOIN dbo.Equipment AS EquSrc ON mr.StorageLocationGlobalId = EquSrc.EquipmentGlobalId LEFT OUTER JOIN dbo.UnitOfMeasure AS UOMSrc ON mr.UnitOfMeasureGlobalId = UOMSrc.UnitOfMeasureGlobalId ${['CodeProduitOrigine','FamilleProduitOrigine','cdCepage','cdFraction','cdCru','FamilleCru','GrandeFamilleCru','Marcs','GUIDTiersOrigine','CodeTiersOrigine','OrigineRaisinVin','CritereQualiFiliere','CritereQualiSulfi','CritereQualiDefaut'].map((p,i)=>`LEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp${i+1} ON mr.MaterialRequirementGlobalId = mrp${i+1}.MaterialRequirementGlobalId AND mrp${i+1}.ID = '${p}' LEFT OUTER JOIN dbo.Value AS mrpv${i+1} ON mrpv${i+1}.ValueGlobalId = mrp${i+1}.ValueGlobalId`).join(' ')}`
+ .replace(/AS P(\d+)/g,(m,n)=>'AS '+['CodeProduitOrigine','FamilleProduitOrigine','cdCepage','cdFraction','cdCru','FamilleCru','GrandeFamilleCru','Marcs','GUIDTiersOrigine','CodeTiersOrigine','OrigineRaisinVin','CritereQualiFiliere','CritereQualiSulfi','CritereQualiDefaut'][n-1]);
+
+const $=id=>document.getElementById(id);
+const src=$('src'),hl=$('hl'),gutin=$('gutin'),svg=$('g'),vp=$('vp'),gw=$('gw'),info=$('info');
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const TYPES={INNER:['INNER JOIN','--inner','','INNER'],LEFT:['LEFT OUTER JOIN','--core','6 4','LEFT'],RIGHT:['RIGHT OUTER JOIN','--opt','6 4','RIGHT'],FULL:['FULL OUTER JOIN','--opt','6 4','FULL'],
+ CROSS:['CROSS JOIN','--cross','','CROSS'],'CROSS APPLY':['CROSS APPLY','--cross','','APPLY'],'OUTER APPLY':['OUTER APPLY','--core','6 4','O.APPLY'],COMMA:['Comma join','--cross','3 3',','],
+ WHERE:['Join in WHERE','--inner','3 3','WHERE'],IN:['IN (subquery)','--sub','2 4','IN'],EXISTS:['EXISTS (subquery)','--sub','2 4','EXISTS'],SUBQUERY:['Subquery','--sub','2 4','SUBQ'],
+ ANY:['ANY (subquery)','--sub','2 4','ANY'],SOME:['SOME (subquery)','--sub','2 4','SOME'],ALL:['ALL (subquery)','--sub','2 4','ALL'],
+ DERIVED:['Derived table','--der','2 4','DERIVED'],CTE:['CTE','--der','2 4','CTE'],UNION:['UNION','--der','8 4','UNION'],EXCEPT:['EXCEPT','--der','8 4','EXCEPT'],INTERSECT:['INTERSECT','--der','8 4','INTERSECT']};
+const ROLE={core:['--core','Preserved'],opt:['--opt','Optional (can be NULL)'],sub:['--sub','In a subquery'],der:['--der','CTE / derived table']};
+const role=n=>n.scope.kind==='sub'?'sub':(['derived','cte','values'].includes(n.kind)||n.scope.kind==='cte'||n.scope.kind==='derived')?'der':n.nullable?'opt':'core';
+
+let A=null,TOKS=[],PRI=[],SEC=[],ERR=null,sel=null,lastSig='',view={x:20,y:20,s:1};
+const lineAt=pos=>lineOf(src.value,pos);
+
+/* ---- editor painting ---- */
+function paint(){
+ const s=src.value,n=s.length,cls=new Uint8Array(n),h=new Uint8Array(n);
+ for(const t of TOKS){const c=t.t==='com'?3:t.t==='str'?2:t.t==='num'?4:(t.t==='word'&&KW.has(t.u))?1:0;if(c)cls.fill(c,t.s,t.e)}
+ for(const[a,b]of SEC)h.fill(1,a,b);for(const[a,b]of PRI)h.fill(2,a,b);if(ERR)h.fill(3,ERR.s,Math.max(ERR.e,ERR.s+1));
+ let o='',i=0;while(i<n){let j=i+1;while(j<n&&cls[j]===cls[i]&&h[j]===h[i])j++;const c=(cls[i]?'c'+cls[i]:'')+(h[i]?' h'+h[i]:'');const txt=esc(s.slice(i,j));o+=c.trim()?`<span class="${c.trim()}">${txt}</span>`:txt;i=j}
+ hl.innerHTML=o+'\n ';
+ const lines=s.split('\n').length;if(gutin.dataset.n!=lines){gutin.textContent=Array.from({length:lines},(_,i)=>i+1).join('\n');gutin.dataset.n=lines}
+ sync();paintRuler()}
+function sync(){hl.scrollTop=src.scrollTop;hl.scrollLeft=src.scrollLeft;gutin.style.transform=`translateY(${-src.scrollTop}px)`;rview()}
+const ruler=$('ruler'),rmarks=$('rmarks'),rv=$('rview');let NAV=[],navI=-1;
+function lineStarts(s){const a=[0];for(let i=0;i<s.length;i++)if(s.charCodeAt(i)===10)a.push(i+1);return a}
+function lineIdx(ls,pos){let lo=0,hi=ls.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(ls[m]<=pos)lo=m;else hi=m-1}return lo}
+function rview(){const H=ruler.clientHeight,SH=Math.max(src.scrollHeight,1);rv.style.top=(src.scrollTop/SH*H)+'px';rv.style.height=Math.max(6,src.clientHeight/SH*H)+'px'}
+function paintRuler(){
+ const s=src.value,ls=lineStarts(s),H=ruler.clientHeight,SH=Math.max(src.scrollHeight,1),m=new Map();
+ const add=(a,b,c)=>{const l0=lineIdx(ls,a),l1=lineIdx(ls,Math.max(a,b-1));for(let l=l0;l<=l1;l++)m.set(l,Math.max(m.get(l)||0,c))};
+ SEC.forEach(r=>add(r[0],r[1],1));PRI.forEach(r=>add(r[0],r[1],2));if(ERR)add(ERR.s,Math.max(ERR.e,ERR.s+1),3);
+ const lh=Math.max(3,20/SH*H);let o='';
+ for(const[l,c]of m)o+=`<div class="rm ${c===3?'e':c===2?'p':'s'}" style="top:${((10+l*20)/SH*H).toFixed(1)}px;height:${lh.toFixed(1)}px"></div>`;
+ rmarks.innerHTML=o;rview();
+ const seen=new Set();NAV=[...PRI].sort((a,b)=>a[0]-b[0]).map(r=>r[0]).filter(p=>{const l=lineIdx(ls,p);if(seen.has(l))return false;seen.add(l);return true});
+ navI=-1;$('hlnav').hidden=NAV.length<1;$('hlpos').textContent=NAV.length+' line'+(NAV.length>1?'s':'')}
+function jumpTo(pos){const s=src.value,ln=lineAt(pos)-1,col=pos-(s.lastIndexOf('\n',pos-1)+1);src.scrollTo({top:Math.max(0,ln*20-src.clientHeight/3),left:Math.max(0,col*CW-60>src.clientWidth-80?col*CW-60:0),behavior:'smooth'})}
+function nav(d){if(!NAV.length)return;if(navI<0){const top=src.scrollTop/20;const ls=lineStarts(src.value);navI=d>0?NAV.findIndex(p=>lineIdx(ls,p)>top+1):(()=>{let k=-1;NAV.forEach((p,i)=>{if(lineIdx(ls,p)<top)k=i});return k})();if(navI<0)navI=d>0?0:NAV.length-1}else navI=(navI+d+NAV.length)%NAV.length;
+ jumpTo(NAV[navI]);$('hlpos').textContent=`${navI+1} / ${NAV.length}`}
+$('hprev').onclick=()=>nav(-1);$('hnext').onclick=()=>nav(1);
+ruler.addEventListener('pointerdown',ev=>{ruler.setPointerCapture(ev.pointerId);const go=e=>{const r=ruler.getBoundingClientRect();src.scrollTop=(e.clientY-r.top)/r.height*src.scrollHeight-src.clientHeight/2};go(ev);
+ const up=()=>{ruler.removeEventListener('pointermove',go);ruler.removeEventListener('pointerup',up)};ruler.addEventListener('pointermove',go);ruler.addEventListener('pointerup',up)});
+new ResizeObserver(()=>paintRuler()).observe(ruler);
+src.addEventListener('scroll',sync);
+let CW=7.5;{const m=document.createElement('span');m.style.cssText='position:absolute;visibility:hidden;font:12.5px/20px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');m.textContent='M'.repeat(40);document.body.appendChild(m);CW=m.getBoundingClientRect().width/40||7.5;m.remove()}
+function revealCode(pos){
+ const s=src.value,ln=lineAt(pos)-1,col=pos-(s.lastIndexOf('\n',pos-1)+1),top=ln*20,left=col*CW;
+ if(top<src.scrollTop+10||top>src.scrollTop+src.clientHeight-50)src.scrollTo({top:Math.max(0,top-src.clientHeight/3),behavior:'smooth'});
+ if(left<src.scrollLeft||left>src.scrollLeft+src.clientWidth-80)src.scrollTo({left:Math.max(0,left-60),behavior:'smooth'})}
+
+/* ---- analysis + render ---- */
+function run(){
+ TOKS=tokenize(src.value);ERR=null;
+ try{A=analyse(src.value)}catch(e){if(!e||e.msg===undefined){ERR={s:0,e:0,msg:'Unexpected error: '+(e&&e.message)}}else ERR=e;A=null}
+ saveTabs();svg.classList.toggle('stale',!A);
+ if(A){const sig=A.nodes.map(n=>n.scope.id+':'+A.disp(n)).join('|');render(sig!==lastSig);lastSig=sig;restoreSel()}
+ else{PRI=[];SEC=[];paint();showError();$('empty').style.display=vp.childNodes.length?'none':'grid'}
+}
+function showError(){
+ svg.classList.add('active');
+ info.innerHTML=`<div class="errbox"><b>Can't read the query yet</b> — ${esc(ERR.msg)} <button class="ln" data-pos="${ERR.s}">line ${lineAt(ERR.s)}</button></div><p>The graph shows the last version that could be read. Keep typing; it updates as soon as the query parses again.</p>`}
+
+let MODE='condensed';try{MODE=localStorage.getItem('tsql-viz-mode')||'condensed'}catch(_){}
+let OFF={condensed:{},extended:{}};
+const saveOff=()=>saveTabs();
+let AUTO=true;try{AUTO=localStorage.getItem('tsql-viz-auto')!=='0'}catch(_){}
+const COLL=new Set(),EXP=new Set();
+const nkey=n=>n.scope.id+':'+A.disp(n).toLowerCase();
+let VIS=[],TREE=null,OPEN=[];
+const DIM=()=>MODE==='condensed'?{H:36,ROW:48,GAP:46,VG:12}:{H:56,ROW:70,GAP:90};
+function uniqArr(a){return[...new Set(a)]}
+function outsLine(o,max){o=uniqArr(o);if(!o.length)return null;let s='→ '+o[0],i=1;while(i<o.length&&(s+', '+o[i]).length<max){s+=', '+o[i];i++}if(i<o.length)s+=` +${o.length-i}`;return s}
+function buildTree(){
+ const N=A.nodes,adj=new Map(N.map(n=>[n,[]]));
+ A.edges.forEach(e=>{adj.get(e.a).push(e.b);adj.get(e.b).push(e.a)});adj.forEach(l=>l.sort((x,y)=>x.s-y.s));
+ const order=[...N].sort((a,b)=>a.s-b.s),main=A.scopes[0],r0=order.find(n=>n.scope===main&&!n.nullable)||order[0];
+ const seen=new Set(),kids=new Map(),parent=new Map(),roots=[];
+ const bfs=r=>{seen.add(r);r.depth=0;kids.set(r,[]);const q=[r];while(q.length){const n=q.shift();for(const m of adj.get(n)){if(seen.has(m))continue;seen.add(m);m.depth=n.depth+1;kids.get(n).push(m);parent.set(m,n);kids.set(m,[]);q.push(m)}}roots.push(r)};
+ if(r0)bfs(r0);for(const n of order)if(!seen.has(n))bfs(n);
+ return{kids,parent,roots}}
+const edgeOf=(a,b)=>A.edges.find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));
+function measure(v){
+ const C=MODE==='condensed';
+ if(v.P){const P=v.P,chain=[];for(let x=P.members[0];x&&chain.length<3;x=(TREE.kids.get(x)||[])[0])chain.push(x.short||A.disp(x));
+  v.l1=`${P.members.length} × ${chain.join(' → ')}`;const o=outsLine(P.all.flatMap(n=>n.outs),40);v.no=!o;v.l3=o||'no output columns';v.l2='folded similar branches'}
+ else{const n=v.n;
+  v.l1=A.disp(n)+(n.kind==='derived'?' (derived)':n.kind==='cte'?' (CTE)':'');
+  if(C&&n.kind==='table'&&n.alias&&n.short&&n.alias.toLowerCase()!==n.short.toLowerCase())v.l1+=' · '+n.short;
+  v.l2=n.kind==='func'?n.name+'()':n.name;
+  const o=outsLine(n.outs,C?40:34);v.no=!o;v.l3=o||(n.scope.kind==='sub'?'in a subquery':'no output columns')}
+ if(C){const n=v.n;v.c1=v.P?v.l1:A.disp(n);v.c2=v.P?'':n.kind==='table'&&n.alias&&n.short&&n.alias.toLowerCase()!==n.short.toLowerCase()?n.short:n.kind==='derived'?'derived':n.kind==='cte'?'CTE':n.kind==='func'?'function':'';
+  v.c3=v.l3;v.w=Math.min(320,Math.max(70,v.c1.length*7.2+(v.c2?v.c2.length*6.7+8:0)+22,v.c3.length*6.1+22));v.h=DIM().H;return}
+ const L=[v.l2,v.l3];
+ v.w=Math.min(340,Math.max(130,Math.max(v.l1.length*7.4,...L.map(l=>l.length*6.4))+28));v.h=DIM().H}
+function layout(){
+ const D=DIM();TREE=buildTree();const{kids,roots}=TREE;
+ A.nodes.forEach(n=>{n.v=null;n.inPat=null});VIS=[];OPEN=[];
+ const descC=new Map(),desc=n=>{if(descC.has(n))return descC.get(n);const r=kids.get(n).flatMap(m=>[m,...desc(m)]);descC.set(n,r);return r};
+ const sigC=new Map(),et=(a,b)=>{const e=edgeOf(a,b);return e?e.J.type:''};
+ const sig=n=>{if(sigC.has(n))return sigC.get(n);const s=n.kind+':'+(n.name||'').toLowerCase()+'['+kids.get(n).map(m=>et(n,m)+'>'+sig(m)).sort().join(',')+']';sigC.set(n,s);return s};
+ function mk(n,depth){
+  const v={n,depth,key:nkey(n),kids:[]},ch=kids.get(n);n.v=v;VIS.push(v);v.hasKids=ch.length>0;
+  if(COLL.has(v.key)&&ch.length){v.hidden=desc(n).length;return v}
+  const grp=new Map();
+  if(MODE==='condensed'){const by=new Map();ch.forEach(m=>{const s=et(n,m)+'>'+sig(m);by.has(s)?by.get(s).push(m):by.set(s,[m])});
+   for(const[s,arr]of by)if(arr.length>=3){const g={key:v.key+'|'+s,arr,parent:n};arr.forEach(m=>grp.set(m,g))}}
+  const done=new Set();
+  for(const m of ch){const g=grp.get(m);
+   if(!g){v.kids.push(mk(m,depth+1));continue}
+   if(done.has(g))continue;done.add(g);
+   if(EXP.has(g.key)){const block=g.arr.map(x=>mk(x,depth+1));OPEN.push({g,block});v.kids.push(...block)}
+   else{const P={key:g.key,members:g.arr,all:g.arr.flatMap(x=>[x,...desc(x)]),parent:n};P.all.forEach(x=>x.inPat=P);
+    const pv={P,depth:depth+1,key:g.key,kids:[]};P.v=pv;VIS.push(pv);v.kids.push(pv)}}
+  return v}
+ const rv=roots.map(r=>mk(r,0));
+ VIS.forEach(measure);
+ const colW=[];VIS.forEach(v=>{colW[v.depth]=Math.max(colW[v.depth]||0,v.w)});
+ const colX=[0];for(let i=1;i<colW.length;i++)colX[i]=colX[i-1]+(colW[i-1]||0)+D.GAP;
+ const size=v=>{v.sz=v.kids.length?v.kids.reduce((a,m)=>a+size(m),0):1;return v.sz};
+ const place=(v,top)=>{v.y=(top+v.sz/2)*D.ROW-D.H/2;v.x=colX[v.depth];let t=top;for(const m of v.kids){place(m,t);t+=m.sz}};
+ if(MODE==='condensed'){
+  const cnt=k=>k.kids.reduce((a,m)=>a+1+cnt(m),0);
+  const spine=(v,x,y)=>{v.x=x;v.y=y;let heavy=null,cy=y,bottom=y+v.h;
+   if(v.kids.length){const best=v.kids.reduce((a,k)=>cnt(k)>cnt(a)?k:a,v.kids[0]),bc=cnt(best);if(bc>0&&v.kids.every(k=>k===best||cnt(k)<bc))heavy=best}
+   for(const k of v.kids){if(k===heavy)continue;const b=spine(k,x+v.w+D.GAP,cy);cy=b+D.VG;bottom=Math.max(bottom,b)}
+   return heavy?spine(heavy,x,Math.max(y+v.h+D.VG,cy)):bottom};
+  let y=0;for(const r of rv)y=spine(r,0,y)+D.VG*3;return}
+ let top=0;for(const r of rv){size(r);place(r,top);top+=r.sz+.4}}
+function geo(a,b){
+ if(a.x<b.x+b.w&&b.x<a.x+a.w){const dn=b.y>a.y,x1=a.x+a.w/2,y1=dn?a.y+a.h:a.y,x2=b.x+b.w/2,y2=dn?b.y:b.y+b.h,d=(y2-y1)/2;
+  return{d:`M${x1},${y1} C${x1},${y1+d} ${x2},${y2-d} ${x2},${y2}`,x1,y1,x2,y2}}
+ const r=b.x>a.x,x1=r?a.x+a.w:a.x,y1=a.y+a.h/2,x2=r?b.x:b.x+b.w,y2=b.y+b.h/2,d=(x2-x1)/2;
+ return{d:`M${x1},${y1} C${x1+d},${y1} ${x2-d},${y2} ${x2},${y2}`,x1,y1,x2,y2}}
+const EG=new Map();
+const bbox=vs=>({x0:Math.min(...vs.map(v=>v.x)),y0:Math.min(...vs.map(v=>v.y)),x1:Math.max(...vs.map(v=>v.x+v.w)),y1:Math.max(...vs.map(v=>v.y+v.h))});
+function label(g,x,y,txt,fill,onClick){const gl=el('g',{class:'gl'+(onClick?' click':'')},g);el('rect',{x,y:y-7,width:txt.length*6.1+12,height:14,rx:3,fill},gl);el('text',{x:x+6,y:y+3.5},gl).textContent=txt;
+ if(onClick){gl.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});gl.addEventListener('pointerdown',ev=>ev.stopPropagation())}return gl}
+let ERECS=[];
+function drawEdge(va,vb,J,optA,optB,onClick){const g=el('g',{class:'edge'},vp),r={g,va,vb,J,optA,optB};ERECS.push(r);paintEdge(r);
+ g.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});return g}
+function paintEdge({g,va,vb,J,optA,optB}){g.innerHTML='';
+ const C=MODE==='condensed',T=TYPES[J.type]||TYPES.INNER,col=`var(${T[1]})`,q=geo(va,vb);
+ el('path',{class:'vis',d:q.d,stroke:col,'stroke-dasharray':T[2]},g);
+ if(optA)el('circle',{cx:q.x1,cy:q.y1,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
+ if(optB)el('circle',{cx:q.x2,cy:q.y2,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
+ el('path',{class:'hit',d:q.d},g);
+ if(!C){const lab=(J.not?'NOT ':'')+T[3],w=lab.length*5.8+10,mx=(q.x1+q.x2)/2,my=(q.y1+q.y2)/2,b=el('g',{class:'badge'},g);
+  el('rect',{x:mx-w/2,y:my-7,width:w,height:14,rx:3,stroke:col},b);el('text',{x:mx,y:my+3.2,'text-anchor':'middle',fill:col},b).textContent=lab}
+ el('title',{},g).textContent=T[0]}
+function rerender(anchorKey){const a=!AUTO&&anchorKey&&VIS.find(v=>v.key===anchorKey),bx=a&&a.x*view.s+view.x,by=a&&a.y*view.s+view.y;render(false);
+ if(a){const b=VIS.find(v=>v.key===anchorKey);if(b){view.x+=bx-(b.x*view.s+view.x);view.y+=by-(b.y*view.s+view.y);applyView()}}if(sel)select(sel,'keep')}
+function render(refit){
+ const C=MODE==='condensed',D=DIM();layout();vp.innerHTML='';EG.clear();ERECS=[];
+ VIS.forEach(v=>{v.bx=v.x;v.by=v.y;const o=OFF[MODE][v.key];if(o){v.x+=o.dx;v.y+=o.dy}});
+ svg.classList.toggle('cond',C);
+ $('empty').style.display=A.nodes.length?'none':'grid';
+ for(const sc of A.scopes){if(sc.kind==='main')continue;
+  const vs=[...sc.nodes.filter(n=>n.v).map(n=>n.v),...VIS.filter(v=>v.P&&v.P.all[0].scope===sc)];if(!vs.length)continue;
+  const b=bbox(vs),c=`var(${sc.kind==='sub'?'--sub':'--der'})`,g=el('g',{class:'grp'},vp);
+  const lab=sc.kind==='sub'?`${sc.pred.not?'NOT ':''}${sc.pred.kind} subquery`:sc.kind==='cte'?'CTE '+sc.name:sc.kind==='derived'?'derived table'+(sc.owner&&sc.owner.alias?' '+sc.owner.alias:''):(sc.kw?sc.kw.v:'')+' branch',pd=C?3:8;
+  el('rect',{x:b.x0-pd,y:b.y0-pd,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+2*pd,rx:C?6:10,stroke:c},g);
+  if(C)el('title',{},g).textContent=lab;else label(g,b.x0+2,b.y0-8,lab,c)}
+ for(const o of OPEN){const vs=o.block.flatMap(v=>[v,...(function f(x){return x.kids.flatMap(k=>[k,...f(k)])})(v)]);const b=bbox(vs),g=el('g',{class:'grp'},vp);
+  const pd=C?3:6,fold=()=>{EXP.delete(o.g.key);rerender(o.g.parent.v.key)};
+  el('rect',{x:b.x0-pd,y:b.y0-pd,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+2*pd,rx:C?6:9,stroke:'var(--muted)'},g);
+  if(C){const t=el('g',{class:'tog',transform:`translate(${b.x1+pd+9},${b.y0+8})`},g);el('circle',{r:7,stroke:'var(--muted)'},t);el('path',{d:'M-3.5,0H3.5',stroke:'var(--muted)'},t);
+   el('title',{},t).textContent=`Fold the ${o.block.length} similar branches`;t.addEventListener('pointerdown',ev=>ev.stopPropagation());t.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)fold()})}
+  else label(g,b.x0+2,b.y0-6,`${o.block.length} similar branches · fold ⊖`,'var(--muted)',fold)}
+ for(const e of A.edges){if(!e.a.v||!e.b.v)continue;(EG.get(e.J)||EG.set(e.J,[]).get(e.J)).push(drawEdge(e.a.v,e.b.v,e.J,e.optA,e.optB,()=>select({kind:'join',J:e.J},'graph')))}
+ for(const v of VIS){if(!v.P)continue;const P=v.P,e=edgeOf(P.parent,P.members[0]);if(!e||!P.parent.v)continue;const fwd=e.a===P.parent;
+  P.eg=drawEdge(P.parent.v,v,e.J,fwd?e.optA:e.optB,fwd?e.optB:e.optA,()=>select({kind:'pat',P},'graph'))}
+ for(const v of VIS){
+  const n=v.n,R=n?role(n):role(v.P.members[0]),c=`var(${ROLE[R][0]})`,g=el('g',{class:'node'+(v.P?' pat':''),transform:`translate(${v.x},${v.y})`},vp);v.g=g;
+  const rx=C?5:7,o=C?2.5:3;
+  if(v.P){el('rect',{class:'box',x:2*o,y:2*o,width:v.w,height:v.h,rx,stroke:c,opacity:.5},g);el('rect',{class:'box',x:o,y:o,width:v.w,height:v.h,rx,stroke:c,opacity:.75},g)}
+  el('rect',{class:'box',width:v.w,height:v.h,rx,stroke:c},g);el('rect',{width:C?4:5,height:v.h,rx:2,fill:c},g);
+  if(C){const t=el('text',{class:'t1',x:11,y:15},g);el('tspan',{},t).textContent=v.c1;if(v.c2){const s2=el('tspan',{class:'sm',dx:6},t);s2.textContent=v.c2}
+   el('text',{class:'t3 c'+(v.no?' no':''),x:11,y:29,fill:c},g).textContent=v.c3}
+  else{el('text',{class:'t1',x:13,y:17},g).textContent=v.l1;el('text',{class:'t2',x:13,y:32},g).textContent=v.l2;
+   el('text',{class:'t3'+(v.no?' no':''),x:13,y:48,fill:c},g).textContent=v.l3}
+  el('title',{},g).textContent=v.P?`${v.l1}\n${v.l3}\nClick to select, ⊕ to expand`:`${A.disp(n)}${n.name&&n.name!==A.disp(n)?' — '+n.name:''}\n${v.l3}\n${ROLE[R][1]}`;
+  g.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)select(v.P?{kind:'pat',P:v.P}:{kind:'node',n},'graph')});
+  g.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.stopPropagation();const set=ev.shiftKey?(function f(x){return[x,...x.kids.flatMap(f)]})(v):[v];
+   ndrag={x:ev.clientX,y:ev.clientY,moved:false,set,start:set.map(u=>({u,x:u.x,y:u.y}))};dragged=false});
+  if(v.hasKids||v.P){const open=!v.P&&!v.hidden,t=el('g',{class:'tog',transform:`translate(${v.w+(v.P?(C?13:16):(C?8:10))},${v.h/2})`},g),r=C?6:8,a=r/2;
+   el('circle',{r,stroke:c},t);el('path',{d:open?`M-${a},0H${a}`:`M-${a},0H${a}M0,-${a}V${a}`,stroke:c},t);
+   if(v.hidden){el('text',{x:r+4,y:4,fill:c},t).textContent='+'+v.hidden}
+   el('title',{},t).textContent=v.P?'Expand these branches':open?'Collapse this branch':'Expand this branch';
+   t.addEventListener('pointerdown',ev=>ev.stopPropagation());
+   t.addEventListener('click',ev=>{ev.stopPropagation();if(v.P)EXP.add(v.key);else if(COLL.has(v.key))COLL.delete(v.key);else COLL.add(v.key);rerender(v.P?v.P.parent.v.key:v.key)})}}
+ const c=A.cnt,tot=Object.values(c).reduce((a,b)=>a+b,0),hid=A.nodes.filter(n=>!n.v).length;
+ $('stats').textContent=`${A.nodes.length} table source${A.nodes.length>1?'s':''} · ${tot} join${tot!==1?'s':''}${hid?` · ${hid} hidden`:''}`;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===MODE));
+ if(AUTO)fit();else if(refit)fit(true);else applyView();$('fit').setAttribute('aria-pressed',AUTO);$('rlay').disabled=!Object.keys(OFF[MODE]).length;if(typeof saveTabs==='function')saveTabs()}
+
+/* ---- pan & zoom ---- */
+function applyView(){vp.setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.s})`)}
+function bounds(){if(!VIS.length)return{x:0,y:0,w:100,h:100};const b=bbox(VIS);return{x:b.x0-20,y:b.y0-24,w:b.x1-b.x0+70,h:b.y1-b.y0+44}}
+function fit(clamp){if(!A)return;const b=bounds(),W=gw.clientWidth||600,Hh=gw.clientHeight||400;let s=Math.min(W/b.w,Hh/b.h,1.3);view={s,x:(W-b.w*s)/2-b.x*s,y:(Hh-b.h*s)/2-b.y*s};
+ const mn=MODE==='condensed'?.6:.5;if(clamp===true&&s<mn){s=mn;const r=VIS.find(v=>v.depth===0)||VIS[0];view={s,x:Math.max(10,(W-b.w*s)/2)-b.x*s,y:Hh/2-(r.y+r.h/2)*s}}applyView()}
+function zoomAt(f,px,py){const s=Math.min(3,Math.max(.12,view.s*f));view.x=px-(px-view.x)*(s/view.s);view.y=py-(py-view.y)*(s/view.s);view.s=s;applyView()}
+gw.addEventListener('wheel',ev=>{ev.preventDefault();setAuto(false);const r=gw.getBoundingClientRect();zoomAt(Math.exp(-ev.deltaY*.0015),ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
+let dragged=false,drag=null,ndrag=null;
+function setAuto(on){if(AUTO===on)return;AUTO=on;$('fit').setAttribute('aria-pressed',on);try{localStorage.setItem('tsql-viz-auto',on?'1':'0')}catch(_){}if(on)fit()}
+gw.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;drag={x:ev.clientX,y:ev.clientY,vx:view.x,vy:view.y};dragged=false});
+window.addEventListener('pointermove',ev=>{
+ if(ndrag){const sx=ev.clientX-ndrag.x,sy=ev.clientY-ndrag.y;if(!ndrag.moved&&Math.hypot(sx,sy)>4){ndrag.moved=dragged=true;gw.classList.add('drag')}
+  if(ndrag.moved){const S=new Set(ndrag.set);ndrag.start.forEach(o=>{o.u.x=o.x+sx/view.s;o.u.y=o.y+sy/view.s;o.u.g.setAttribute('transform',`translate(${o.u.x},${o.u.y})`)});ERECS.forEach(r=>{if(S.has(r.va)||S.has(r.vb))paintEdge(r)})}return}
+ if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(!dragged&&Math.hypot(dx,dy)>4){dragged=true;gw.classList.add('drag');setAuto(false)}if(dragged){view.x=drag.vx+dx;view.y=drag.vy+dy;applyView()}});
+window.addEventListener('pointerup',()=>{
+ if(ndrag){const d=ndrag;ndrag=null;if(d.moved){d.set.forEach(u=>{OFF[MODE][u.key]={dx:u.x-u.bx,dy:u.y-u.by}});saveOff();render(false);if(sel)select(sel,'keep')}}
+ drag=null;gw.classList.remove('drag');setTimeout(()=>dragged=false,0)});
+svg.addEventListener('click',()=>{if(!dragged&&A)select(null)});
+$('fit').onclick=()=>{if(AUTO)setAuto(false);else setAuto(true)};$('zin').onclick=()=>{setAuto(false);zoomAt(1.25,gw.clientWidth/2,gw.clientHeight/2)};$('zout').onclick=()=>{setAuto(false);zoomAt(.8,gw.clientWidth/2,gw.clientHeight/2)};
+$('rlay').onclick=()=>{OFF[MODE]={};saveOff();if(A){render(true);if(sel)select(sel,'keep')}};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(MODE===b.dataset.mode)return;MODE=b.dataset.mode;try{localStorage.setItem('tsql-viz-mode',MODE)}catch(_){}if(A){render(true);if(sel){select(sel,'keep');const v=sel.kind==='node'?sel.n.v:sel.kind==='pat'?sel.P.v:null;if(v)revealNode(v)}}});
+$('xall').onclick=()=>{if(!A)return;COLL.clear();for(let i=0;i<12;i++){layout();const ps=VIS.filter(v=>v.P);if(!ps.length)break;ps.forEach(v=>EXP.add(v.key))}render(true);if(sel)select(sel,'keep')};
+$('call').onclick=()=>{if(!A)return;EXP.clear();COLL.clear();layout();A.nodes.forEach(n=>{if(n.depth===1&&TREE.kids.get(n).length)COLL.add(nkey(n))});render(true);select(null)};
+function revealNode(v,zoom){if(!v||AUTO)return;let f=false;if(zoom&&view.s<.7){view.s=.9;f=true}const W=gw.clientWidth,Hh=gw.clientHeight,x=v.x*view.s+view.x,y=v.y*view.s+view.y;if(f||x<0||y<0||x+v.w*view.s>W||y+v.h*view.s>Hh){view.x+=W/2-(x+v.w*view.s/2);view.y+=Hh/2-(y+v.h*view.s/2);applyView()}}
+function ensureVisible(n){let changed=false;for(let i=0;i<30&&!n.v;i++){changed=true;if(n.inPat)EXP.add(n.inPat.key);for(let p=TREE.parent.get(n);p;p=TREE.parent.get(p))COLL.delete(nkey(p));render(false)}return changed}
+
+/* ---- selection ---- */
+function nodeRanges(n,pri,sec){pri.push([n.s,n.e]);n.items.forEach(it=>pri.push([it.s,it.e]));
+ n.refs.forEach(r=>{if(!n.items.some(it=>r.s>=it.s&&r.e<=it.e))sec.push([r.s,r.e])})}
+function rangesOf(s){
+ const pri=[],sec=[];
+ if(s.kind==='node'){nodeRanges(s.n,pri,sec);A.edges.filter(e=>e.a===s.n||e.b===s.n).forEach(e=>{if(!e.J.virtual)sec.push([e.J.kw.s,e.J.kw.e])})}
+ else if(s.kind==='pat'){const tmp=[];s.P.all.forEach(n=>nodeRanges(n,pri,tmp));A.edges.filter(e=>s.P.all.includes(e.b)||s.P.all.includes(e.a)).forEach(e=>{if(!e.J.virtual){sec.push([e.J.kw.s,e.J.kw.e]);if(e.J.on)sec.push([e.J.on.s,e.J.on.e])}})}
+ else{const J=s.J;if(J.virtual)J.ranges.forEach(r=>pri.push(r));else{pri.push([J.kw.s,J.kw.e]);if(J.on)pri.push([J.on.s,J.on.e]);if(J.right.leaf)pri.push([J.right.leaf.s,J.right.leaf.e])}}
+ return{pri,sec}}
+const vg=n=>n.v?n.v.g:n.inPat&&n.inPat.v?n.inPat.v.g:null;
+function select(s,origin){
+ if(s&&s.kind==='node'&&!s.n.v&&origin!=='keep')ensureVisible(s.n);
+ if(s&&s.kind==='join'&&origin!=='keep'){const e=A.edges.find(e=>e.J===s.J);if(e){ensureVisible(e.a);ensureVisible(e.b)}}
+ if(s&&s.kind==='pat'&&!VIS.some(v=>v.P===s.P))s=null;
+ sel=s;svg.querySelectorAll('.sel,.nb').forEach(x=>x.classList.remove('sel','nb'));svg.classList.toggle('active',!!s);
+ if(!s){PRI=[];SEC=[];paint();home();return}
+ const r=rangesOf(s);PRI=r.pri;SEC=r.sec;paint();
+ const add=(g,c)=>g&&g.classList.add(c);
+ if(s.kind==='node'){add(vg(s.n),'sel');A.edges.filter(e=>e.a===s.n||e.b===s.n).forEach(e=>{(EG.get(e.J)||[]).forEach(g=>add(g,'nb'));add(vg(e.a),'nb');add(vg(e.b),'nb');if(e.a.inPat)add(e.a.inPat.eg,'nb');if(e.b.inPat)add(e.b.inPat.eg,'nb')});nodeInfo(s.n)}
+ else if(s.kind==='pat'){add(s.P.v.g,'sel');add(s.P.eg,'sel');add(vg(s.P.parent),'nb');patInfo(s.P)}
+ else{(EG.get(s.J)||[]).forEach(g=>add(g,'sel'));A.edges.filter(e=>e.J===s.J).forEach(e=>{add(vg(e.a),'nb');add(vg(e.b),'nb')});joinInfo(s.J)}
+ if(origin==='graph'&&PRI.length)revealCode(Math.min(...PRI.map(p=>p[0])));
+ if(origin!=='keep'){const n=s.kind==='node'?s.n:s.kind==='pat'?null:A.edges.find(e=>e.J===s.J)?.b;revealNode(s.kind==='pat'?s.P.v:n&&n.v,origin==='code')}}
+function restoreSel(){
+ if(sel&&sel.kind==='node'){const key=nkey(sel.n);const n=A.nodes.find(m=>nkey(m)===key);if(n){select({kind:'node',n},'keep');return}}
+ if(sel&&sel.kind==='pat'){const v=VIS.find(v=>v.P&&v.key===sel.P.key);if(v){select({kind:'pat',P:v.P},'keep');return}}
+ sel=null;svg.classList.remove('active');PRI=[];SEC=[];paint();home()}
+function patInfo(P){
+ const outs=uniqArr(P.all.flatMap(n=>n.outs));
+ info.innerHTML=`<h2>${tag(P.members.length+' similar branches','--inner')} ${esc(P.v.l1)}</h2>
+ <p>${P.members.length} branches with the same shape hang off ${nm(P.parent)} (same tables, same join types). The condensed view folds them into one box; all their code is highlighted.</p>
+ <div class="k">Output columns</div><p>${outs.length?outs.map(o=>`<code>${esc(o)}</code>`).join(' '):'None'}</p>
+ <div class="k">Branches</div><div class="chips"><button class="chip" data-exp="${esc(P.key)}"><b>⊕ Expand all ${P.members.length}</b></button>${P.members.map(n=>`<button class="chip" data-n="${n.id}">${esc(A.disp(n))}</button>`).join('')}</div>`}
+const nm=n=>`<code>${esc(A.disp(n))}</code>`;
+const list=(a,m=4)=>a.slice(0,m).map(nm).join(', ')+(a.length>m?', …':'');
+const lnBtn=pos=>`<button class="ln" data-pos="${pos}">line ${lineAt(pos)}</button>`;
+const tag=(t,v)=>`<span class="tag" style="background:var(${v})">${esc(t)}</span>`;
+function home(){
+ const c=A.cnt,parts=Object.keys(c).map(t=>`${c[t]} ${(TYPES[t]||[t])[0].replace(' JOIN','').replace('Comma join','comma')}`);
+ const subs=A.scopes.filter(s=>s.kind!=='main').length;
+ info.innerHTML=`<h2>Overview</h2><p>${A.nodes.length} table sources, ${parts.length?parts.join(', ')+' joins':'no joins'}${subs?`, ${subs} nested quer${subs>1?'ies':'y'} (subquery, CTE, derived table or UNION branch)`:''}.</p>
+ ${A.ins.length?`<div class="k">Worth knowing</div><ul>${A.ins.map((x,i)=>`<li>${x.text} ${x.J||x.node||x.pos!=null?`<button class="ln" data-ins="${i}">show</button>`:''}</li>`).join('')}</ul>`:''}
+ <div class="k">Main tables</div><div class="chips">${A.nodes.filter(n=>n.scope===A.scopes[0]).slice(0,10).map(n=>`<button class="chip" data-n="${n.id}">${esc(A.disp(n))}</button>`).join('')}</div>`}
+function nodeInfo(n){
+ const inc=A.edges.filter(e=>e.a===n||e.b===n),R=role(n);
+ const kind={table:'Table',func:'Table-valued function',derived:'Derived table',cte:'CTE reference',values:'VALUES list'}[n.kind];
+ info.innerHTML=`<h2>${tag(ROLE[R][1],ROLE[R][0])} ${esc(A.disp(n))} <code>${esc(n.name)}</code></h2>
+ <p>${kind}${n.alias&&n.kind==='table'?` aliased <code>${esc(n.alias)}</code>`:''}, declared on ${lnBtn(n.s)}. ${R==='opt'?'It sits on the optional side of an outer join: its columns are NULL when nothing matches.':R==='sub'?`It belongs to a ${esc(n.scope.pred.kind)} subquery that filters ${n.scope.anchor?nm(n.scope.anchor):'the outer query'}.`:R==='der'?'It is part of a CTE or derived table.':'Its rows are kept by every join around it.'}
+ Referenced ${n.refs.length} time${n.refs.length!==1?'s':''} in the query.</p>
+ <div class="k">Output columns</div><p>${n.outs.length?uniqArr(n.outs).map(o=>`<code>${esc(o)}</code>`).join(' '):'None — this table only links or filters.'}</p>
+ <div class="k">Joins (in blue in the code)</div><div class="chips">${inc.map(e=>`<button class="chip" data-j="${e.J.id}">${esc((e.J.not?'NOT ':'')+(TYPES[e.J.type]||[e.J.type])[0])} ↔ ${esc(A.disp(e.a===n?e.b:e.a))}</button>`).join('')||'<span>None</span>'}</div>${TREE&&TREE.kids.get(n)&&TREE.kids.get(n).length?`<div class="k">Branch</div><div class="chips"><button class="chip" data-tog="${n.id}">${COLL.has(nkey(n))?'⊕ Expand':'⊖ Collapse'} the ${TREE.kids.get(n).length+(function c(x){return TREE.kids.get(x).reduce((a,m)=>a+1+c(m),0)})(n)-TREE.kids.get(n).length} table${'s'} behind it</button></div>`:''}`}
+function joinInfo(J){
+ const T=TYPES[J.type]||[J.type,'--inner'];let p='';
+ if(J.virtual){
+  const sc=J.sub;
+  p={WHERE:'Join condition written in the WHERE clause (old-style join). It behaves like an INNER JOIN.',
+   IN:`Keeps rows of ${sc&&sc.anchor?nm(sc.anchor):'the outer query'} only if the value is ${J.not?'not ':''}returned by the subquery.`,
+   EXISTS:`Keeps rows of ${sc&&sc.anchor?nm(sc.anchor):'the outer query'} only if the correlated subquery returns ${J.not?'no rows':'at least one row'}.`,
+   SUBQUERY:'Subquery used inside an expression (scalar value or comparison).',ANY:'Comparison against any value returned by the subquery.',SOME:'Comparison against any value returned by the subquery.',ALL:'Comparison against every value returned by the subquery.',
+   DERIVED:'Derived table: the inner query is computed first, then used like a table.',CTE:`Common table expression <code>${esc(sc&&sc.name||'')}</code>, defined on ${sc?lnBtn(sc.def.s):''}.`,
+   UNION:'UNION branch: its rows are appended to the first query (duplicates removed unless UNION ALL).',EXCEPT:'EXCEPT branch: removes these rows from the first query.',INTERSECT:'INTERSECT branch: keeps only rows present in both queries.'}[J.type]||'';
+ }else{
+  const L=list(J.L),R=list(J.R);
+  p={INNER:`Keeps only rows that match on both sides: ${L} and ${R}.`,LEFT:`Keeps every row of the left side (${L}); columns of ${R} are NULL when nothing matches.`,
+   RIGHT:`Keeps every row of the right side (${R}); the left side (${L}) becomes optional. Same as a LEFT JOIN with the sides swapped.`,
+   FULL:`Keeps unmatched rows from both sides: ${L} and ${R} can each be NULL.`,CROSS:`Cartesian product of ${L} and ${R}.`,
+   'CROSS APPLY':`Evaluates ${R} once per row of ${L}; rows with no result are dropped.`,'OUTER APPLY':`Evaluates ${R} once per row of ${L}; rows are kept even with no result.`,
+   COMMA:J.cartesian?`Old-style comma join with no linking condition in WHERE: Cartesian product of ${L} and ${R}.`:`Old-style comma join; the link between ${L} and ${R} is in the WHERE clause.`}[J.type]||'';
+  if(J.nested&&J.on)p+=` <b>Nested join:</b> the right side is a block of ${J.R.length} tables joined together first (${lnBtn(J.right.join?J.R[0].s:J.kw.s)}), and this ON clause on ${lnBtn(J.on.s)} attaches the whole block.`;
+  if(J.on&&J.on.lit&&['LEFT','RIGHT','FULL'].includes(J.type))p+=' The constant filter sits in the ON clause, so it does not remove rows from the preserved side.';
+  if(J.on)p+=` Written on ${lnBtn(J.kw.s)}, condition on ${lnBtn(J.on.s)}.`}
+ const ns=uniqArr(A.edges.filter(e=>e.J===J).flatMap(e=>[e.a,e.b]));
+ info.innerHTML=`<h2>${tag((J.not?'NOT ':'')+T[0],T[1])} ${ns.map(n=>esc(A.disp(n))).join(' ↔ ')}</h2><p>${p}</p><div class="chips">${ns.map(n=>`<button class="chip" data-n="${n.id}">${esc(A.disp(n))}</button>`).join('')}</div>`}
+info.addEventListener('click',ev=>{
+ const b=ev.target.closest('button');if(!b||!A)return;
+ if(b.dataset.n){const n=A.nodes.find(m=>m.id===b.dataset.n);if(n)select({kind:'node',n},'graph');return}
+ if(b.dataset.j){const J=A.all.find(x=>x.id===b.dataset.j);if(J)select({kind:'join',J},'graph');return}
+ if(b.dataset.ins){const x=A.ins[+b.dataset.ins];if(x.J)select({kind:'join',J:x.J},'graph');else if(x.node)select({kind:'node',n:x.node},'graph');else{PRI=[[x.pos,x.pos+1]];paint();revealCode(x.pos)}return}
+ if(b.dataset.tog){const n=A.nodes.find(m=>m.id===b.dataset.tog);if(n){const k=nkey(n);COLL.has(k)?COLL.delete(k):COLL.add(k);rerender(k)}return}
+ if(b.dataset.exp){EXP.add(b.dataset.exp);render(false);select(null);return}
+ if(b.dataset.pos!=null)revealCode(+b.dataset.pos)});
+
+/* ---- code → graph ---- */
+src.addEventListener('click',()=>{
+ if(!A||src.selectionStart!==src.selectionEnd)return;const p=src.selectionStart;let best=null,bs=1e12;
+ const tryR=(s,e,v)=>{if(p>=s&&p<=e&&e-s<bs){bs=e-s;best=v}};
+ for(const n of A.nodes){tryR(n.s,n.e,{kind:'node',n});n.refs.forEach(r=>tryR(r.s,r.e,{kind:'node',n}));n.items.forEach(it=>{if(it.nodes.length===1)tryR(it.s,it.e,{kind:'node',n})})}
+ for(const J of A.all){if(!A.edges.some(e=>e.J===J))continue;if(J.virtual)J.ranges.forEach(r=>tryR(r[0],r[1],{kind:'join',J}));else{tryR(J.kw.s,J.kw.e,{kind:'join',J});if(J.on)tryR(J.on.s,J.on.e,{kind:'join',J})}}
+ if(best)select(best,'code')});
+
+/* ---- editing ---- */
+let tm=0;
+src.addEventListener('input',()=>{recordInput();TOKS=tokenize(src.value);PRI=[];SEC=[];ERR=null;paint();clearTimeout(tm);tm=setTimeout(run,250)});
+src.addEventListener('keydown',ev=>{if(ev.key==='Tab'){ev.preventDefault();document.execCommand('insertText',false,'    ')}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&A)select(null)});
+const setText=t=>{pushUndo();src.value=t;const ct=curTab();if(ct){ct.last={t,s:0,e:0}}updUndo();src.scrollTop=0;src.scrollLeft=0;TOKS=tokenize(t);lastSig='';run()};
+$('fmt').onclick=()=>{const t=formatSQL(src.value);if(t.trim())setText(t)};
+$('smp').onclick=()=>setText(formatSQL(SAMPLE));
+$('clrq').onclick=()=>{setText('');src.focus()};
+
+/* ---- splitter ---- */
+const split=$('split'),left=$('left'),mainEl=$('main');
+split.addEventListener('pointerdown',ev=>{split.setPointerCapture(ev.pointerId);
+ const mv=e=>{const r=mainEl.getBoundingClientRect();left.style.flexBasis=Math.min(Math.max(e.clientX-r.left,320),r.width-300)+'px'};
+ const up=()=>{split.removeEventListener('pointermove',mv);split.removeEventListener('pointerup',up)};split.addEventListener('pointermove',mv);split.addEventListener('pointerup',up)});
+split.addEventListener('keydown',ev=>{if(ev.key!=='ArrowLeft'&&ev.key!=='ArrowRight')return;left.style.flexBasis=Math.max(320,left.getBoundingClientRect().width+(ev.key==='ArrowLeft'?-40:40))+'px'});
+new ResizeObserver(()=>{if(A&&AUTO)fit()}).observe(gw);
+{const hs=$('hsplit'),it=$('infotog'),lf=$('left');
+ const setHid=on=>{lf.classList.toggle('infohid',on);it.textContent=on?'Show details':'Hide details';try{localStorage.setItem('tsql-viz-infohid',on?'1':'0')}catch(_){}};
+ try{const hh=localStorage.getItem('tsql-viz-infoh');if(hh)info.style.height=hh;if(localStorage.getItem('tsql-viz-infohid')==='1')setHid(true)}catch(_){}
+ it.addEventListener('click',()=>setHid(!lf.classList.contains('infohid')));
+ it.addEventListener('pointerdown',ev=>ev.stopPropagation());
+ hs.addEventListener('pointerdown',ev=>{if(lf.classList.contains('infohid'))return;hs.setPointerCapture(ev.pointerId);
+  const mv=e=>{const r=lf.getBoundingClientRect();const hgt=Math.min(Math.max(r.bottom-e.clientY-13,60),r.height-200);info.style.height=hgt+'px'};
+  const up=()=>{hs.removeEventListener('pointermove',mv);hs.removeEventListener('pointerup',up);try{localStorage.setItem('tsql-viz-infoh',info.style.height)}catch(_){}};
+  hs.addEventListener('pointermove',mv);hs.addEventListener('pointerup',up)});}
+
+/* ---- tabs, undo, files ---- */
+let TABS=[],ACT=null,tabSeq=1;
+const curTab=()=>TABS.find(t=>t.id===ACT);
+const snap=()=>({t:src.value,s:src.selectionStart,e:src.selectionEnd});
+function newTab(name,text,extra){const t=Object.assign({id:'t'+(tabSeq++)+'_'+Date.now().toString(36),name,text:text||'',coll:[],exp:[],off:{condensed:{},extended:{}},undo:[],redo:[],last:null,lastT:0,top:0},extra||{});t.last={t:t.text,s:0,e:0};return t}
+function stashTab(){const t=curTab();if(!t)return;t.text=src.value;t.coll=[...COLL];t.exp=[...EXP];t.off=OFF;t.top=src.scrollTop;t.last=t.last||snap()}
+let svT=0;function saveTabs(){clearTimeout(svT);svT=setTimeout(()=>{stashTab();try{localStorage.setItem('tsql-viz-tabs',JSON.stringify({active:ACT,tabs:TABS.map(t=>({id:t.id,name:t.name,text:t.text,coll:t.coll,exp:t.exp,off:t.off}))}))}catch(_){}},300)}
+function openTab(id){
+ if(ACT&&ACT!==id)stashTab();ACT=id;const t=curTab();
+ COLL.clear();t.coll.forEach(k=>COLL.add(k));EXP.clear();t.exp.forEach(k=>EXP.add(k));OFF=t.off&&t.off.condensed?t.off:{condensed:{},extended:{}};
+ sel=null;A=null;lastSig='';vp.innerHTML='';svg.classList.remove('active','stale');
+ src.value=t.text;TOKS=tokenize(t.text);src.scrollTop=t.top||0;src.scrollLeft=0;if(!t.last)t.last=snap();
+ drawTabs();updUndo();run();saveTabs()}
+function uniqName(base){const names=new Set(TABS.map(t=>t.name));if(!names.has(base))return base;for(let i=2;;i++)if(!names.has(`${base} (${i})`))return `${base} (${i})`}
+function nextName(){let n=1;const names=new Set(TABS.map(t=>t.name));while(names.has('Query '+n))n++;return 'Query '+n}
+function drawTabs(){
+ const L=$('tablist');L.innerHTML=TABS.map(t=>`<div class="tab${t.id===ACT?' act':''}" role="tab" aria-selected="${t.id===ACT}" tabindex="0" data-id="${t.id}" title="${esc(t.name)} — double-click to rename"><span class="tn">${esc(t.name)}</span>${t.id===ACT?'<button class="tb ren" title="Rename" aria-label="Rename">✎</button>':''}${TABS.length>1?'<button class="tb cls" title="Close" aria-label="Close tab">×</button>':''}</div>`).join('');
+ const a=L.querySelector('.act');if(a)a.scrollIntoView({block:'nearest',inline:'nearest'})}
+function startRename(id){
+ const el=$('tablist').querySelector(`[data-id="${id}"] .tn`);if(!el)return;const t=TABS.find(x=>x.id===id);
+ const inp=document.createElement('input');inp.className='tnin';inp.value=t.name;inp.setAttribute('aria-label','Query name');el.replaceWith(inp);inp.focus();inp.select();
+ let done=false;const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();if(ok&&v&&v!==t.name){t.name=v.slice(0,60);saveTabs()}drawTabs()};
+ inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false)});
+ inp.addEventListener('blur',()=>fin(true));inp.addEventListener('click',e=>e.stopPropagation());inp.addEventListener('dblclick',e=>e.stopPropagation())}
+let lastClosed=null;
+function closeTab(id){const i=TABS.findIndex(t=>t.id===id);if(i<0||TABS.length<2)return;if(id===ACT)stashTab();
+ const t=TABS[i];lastClosed={t,i};TABS.splice(i,1);
+ if(id===ACT)openTab(TABS[Math.min(i,TABS.length-1)].id);else{drawTabs();saveTabs()}
+ toast(`“${t.name}” closed`,'Undo',()=>{if(!lastClosed)return;TABS.splice(Math.min(lastClosed.i,TABS.length),0,lastClosed.t);const id2=lastClosed.t.id;lastClosed=null;openTab(id2)})}
+$('tablist').addEventListener('click',ev=>{const tb=ev.target.closest('.tab');if(!tb)return;const id=tb.dataset.id;
+ if(ev.target.closest('.cls')){closeTab(id);return}if(ev.target.closest('.ren')){startRename(id);return}if(id!==ACT)openTab(id)});
+$('tablist').addEventListener('dblclick',ev=>{const tb=ev.target.closest('.tab');if(tb&&!ev.target.closest('button')){if(tb.dataset.id!==ACT)openTab(tb.dataset.id);startRename(tb.dataset.id)}});
+$('tablist').addEventListener('keydown',ev=>{const tb=ev.target.closest('.tab');if(!tb)return;if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openTab(tb.dataset.id)}else if(ev.key==='F2'){ev.preventDefault();startRename(tb.dataset.id)}});
+$('addtab').onclick=()=>{const t=newTab(nextName(),'');TABS.push(t);openTab(t.id);src.focus()};
+
+/* undo / redo (per tab) */
+function recordInput(){const t=curTab();if(!t)return;const now=Date.now();
+ if(!t.last)t.last={t:'',s:0,e:0};
+ if(now-t.lastT>700||!t.undo.length){t.undo.push(t.last);if(t.undo.length>500)t.undo.shift()}
+ t.redo=[];t.lastT=now;t.last=snap();updUndo()}
+function pushUndo(){const t=curTab();if(!t)return;t.undo.push(t.last||snap());if(t.undo.length>500)t.undo.shift();t.redo=[];t.lastT=0}
+function applySnap(s){src.value=s.t;try{src.setSelectionRange(s.s,s.e)}catch(_){}const t=curTab();t.last=s;t.lastT=0;TOKS=tokenize(s.t);PRI=[];SEC=[];paint();updUndo();clearTimeout(tm);run();saveTabs()}
+function undo(){const t=curTab();if(!t||!t.undo.length)return;t.redo.push(snap());applySnap(t.undo.pop())}
+function redo(){const t=curTab();if(!t||!t.redo.length)return;t.undo.push(snap());applySnap(t.redo.pop())}
+function updUndo(){const t=curTab();$('undo').disabled=!t||!t.undo.length;$('redo').disabled=!t||!t.redo.length}
+$('undo').onclick=undo;$('redo').onclick=redo;
+src.addEventListener('keydown',ev=>{const m=ev.ctrlKey||ev.metaKey;if(!m)return;const k=ev.key.toLowerCase();
+ if(k==='z'&&!ev.shiftKey){ev.preventDefault();undo()}else if((k==='z'&&ev.shiftKey)||k==='y'){ev.preventDefault();redo()}});
+
+/* toast */
+let toastT=0;
+function toast(msg,act,fn){const T=$('toast');T.innerHTML=`<span>${esc(msg)}</span>${act?`<button class="dbtn" id="toastb">${esc(act)}</button>`:''}`;T.hidden=false;
+ if(act)$('toastb').onclick=()=>{T.hidden=true;fn()};clearTimeout(toastT);toastT=setTimeout(()=>T.hidden=true,act?7000:3500)}
+
+/* save / open */
+let DL=null;try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(_){}
+const modal=$('modal');
+function stateFor(scope){stashTab();const pick=scope==='all'?TABS:[curTab()];
+ return{app:'tsql-join-visualizer',version:1,savedAt:new Date().toISOString(),mode:MODE,active:scope==='all'?TABS.findIndex(t=>t.id===ACT):0,
+  tabs:pick.map(t=>({name:t.name,query:t.text,collapsed:t.coll,expandedGroups:t.exp,positions:t.off}))}}
+const safeName=s=>s.replace(/[\\/:*?"<>|#&']+/g,' ').replace(/\s+/g,' ').trim()||'queries';
+function openSave(){const t=curTab();$('nall').textContent=TABS.length+' tab'+(TABS.length>1?'s':'');$('ncur').textContent=t.name;
+ modal.querySelector('input[value=all]').checked=TABS.length>1;modal.querySelector('input[value=cur]').checked=TABS.length<=1;
+ upName();$('dmsg').textContent='';modal.hidden=false;$('dsave').focus()}
+function upName(){const all=modal.querySelector('input[value=all]').checked;$('fname').value=safeName(all?'T-SQL queries':curTab().name)+'.json'}
+modal.querySelectorAll('input[name=scope]').forEach(r=>r.addEventListener('change',upName));
+const closeModal=()=>{modal.hidden=true};
+$('savef').onclick=openSave;$('dcancel').onclick=closeModal;
+modal.addEventListener('click',ev=>{if(ev.target===modal)closeModal()});
+modal.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();closeModal()}});
+$('dsave').onclick=async()=>{
+ const scope=modal.querySelector('input[name=scope]:checked').value,data=JSON.stringify(stateFor(scope),null,2);
+ let fn=safeName($('fname').value.replace(/\.json$/i,''))+'.json';
+ if(DL){try{await DL.save({filename:fn,data});closeModal();toast('Saved '+fn)}catch(e){const c=e&&e.code;
+   $('dmsg').textContent=c==='declined'?'Save cancelled.':c==='rate_limited'?'A save prompt is already open; try again in a moment.':'Saving isn\'t available here. Use “Copy JSON” and paste it into a file, or use the standalone HTML file.'}return}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);closeModal();toast('Saved '+fn)}
+ catch(_){$('dmsg').textContent='Saving isn\'t available here. Use “Copy JSON” instead.'}};
+$('dcopy').onclick=async()=>{const scope=modal.querySelector('input[name=scope]:checked').value;
+ try{await navigator.clipboard.writeText(JSON.stringify(stateFor(scope),null,2));$('dmsg').textContent='Copied to the clipboard.'}catch(_){$('dmsg').textContent='The clipboard is blocked here.'}};
+$('openf').onclick=()=>$('fin').click();
+$('fin').addEventListener('change',async()=>{const f=$('fin').files[0];$('fin').value='';if(!f)return;
+ let txt='';try{txt=await f.text()}catch(_){toast('Could not read '+f.name);return}
+ let added=[];
+ if(/\.json$/i.test(f.name)||txt.trim().startsWith('{')){
+  let o=null;try{o=JSON.parse(txt)}catch(_){}
+  if(!o||!Array.isArray(o.tabs)){toast('Not a file saved by this tool: '+f.name);return}
+  for(const s of o.tabs){if(!s||typeof s.query!=='string')continue;
+   const p=s.positions&&typeof s.positions==='object'?s.positions:{};
+   added.push(newTab(uniqName(String(s.name||'Query').slice(0,60)),s.query,{coll:Array.isArray(s.collapsed)?s.collapsed.map(String):[],exp:Array.isArray(s.expandedGroups)?s.expandedGroups.map(String):[],off:{condensed:p.condensed&&typeof p.condensed==='object'?p.condensed:{},extended:p.extended&&typeof p.extended==='object'?p.extended:{}}}))}
+  if(o.mode==='condensed'||o.mode==='extended'){MODE=o.mode;try{localStorage.setItem('tsql-viz-mode',MODE)}catch(_){}}
+ }else added.push(newTab(uniqName(f.name.replace(/\.[^.]+$/,'')||'Query'),txt));
+ if(!added.length){toast('No query found in '+f.name);return}
+ stashTab();TABS.push(...added);openTab(added[0].id);toast(`Opened ${added.length} quer${added.length>1?'ies':'y'} from ${f.name}`)});
+
+{let st=null;try{st=JSON.parse(localStorage.getItem('tsql-viz-tabs')||'null')}catch(_){}
+ if(st&&Array.isArray(st.tabs)&&st.tabs.length){TABS=st.tabs.map(s=>newTab(String(s.name||'Query'),String(s.text||''),{coll:s.coll||[],exp:s.exp||[],off:s.off&&s.off.condensed?s.off:{condensed:{},extended:{}}}));const i=st.tabs.findIndex(s=>s.id===st.active);openTab(TABS[Math.max(0,i)].id)}
+ else{let q=null,o=null;try{q=localStorage.getItem('tsql-viz-query');o=JSON.parse(localStorage.getItem('tsql-viz-off')||'null')}catch(_){}
+  const t=newTab(q&&q.trim()?'Query 1':'Sample',q&&q.trim()?q:formatSQL(SAMPLE),{off:o&&o.condensed?o:{condensed:{},extended:{}}});TABS=[t];openTab(t.id)}}
+window.addEventListener('pagehide',()=>{stashTab();try{localStorage.setItem('tsql-viz-tabs',JSON.stringify({active:ACT,tabs:TABS.map(t=>({id:t.id,name:t.name,text:t.text,coll:t.coll,exp:t.exp,off:t.off}))}))}catch(_){}});
+}
+</script>
+</body>
+</html>

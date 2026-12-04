@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.html text
+*.md text
+*.mjs text

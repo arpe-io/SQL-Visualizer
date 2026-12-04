@@ -1,6 +1,6 @@
 # Arpe - SQL Visualizer
 
-A single-file web page that draws the join structure of a SQL `SELECT` query as an interactive graph, linked both ways to the query text.
+A single-file web page by [arpe.io](https://arpe.io) that draws the join structure of a SQL `SELECT` query as an interactive graph, linked both ways to the query text.
 
 **Try it online: <https://arpe-io.github.io/SQL-Visualizer/>** (served by GitHub Pages from the `main` branch).
 

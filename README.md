@@ -1,27 +1,33 @@
-# SQL-Visualizer — T-SQL join visualizer
+# Arpe - SQL Visualizer
 
-A single-file web page that draws the join structure of a T-SQL `SELECT` query as an interactive graph, linked both ways to the query text.
+A single-file web page that draws the join structure of a SQL `SELECT` query as an interactive graph, linked both ways to the query text.
+
+**Try it online: <https://arpe-io.github.io/SQL-Visualizer/>** (served by GitHub Pages from the `main` branch).
 
 **Everything runs in the browser.** The query is parsed locally by a hand-written parser embedded in the page; there are no external libraries, no web fonts and no network requests. Open `index.html` from disk and it works offline.
 
 ## Features
 
+- **Dialect switch** — the *Dialect* chip in the header opens a panel of SQL dialects that can be hidden again. T-SQL (SQL Server, Azure SQL, Fabric, Synapse) is the default and, for now, the only dialect read; PostgreSQL, Oracle, MySQL / MariaDB, DuckDB, Snowflake, Databricks SQL, BigQuery, Db2, SAP HANA, Teradata and ClickHouse are listed as planned. See [docs/dialects-plan.md](docs/dialects-plan.md).
+- **Full screen** — a *Full screen* button in the header when the page is opened on its own (a page that embeds it in a frame offers its own button).
 - **Live graph** — edit or paste a query and the graph is rebuilt as you type (250 ms debounce). If the query can't be read yet, the last good graph is kept and the error is underlined in the code.
 - **Two-way linking** — click a table or a join to highlight its code (declaration, ON clause, selected columns); click in the code to find the matching table or join in the graph.
+- **CTEs** — click a CTE name where it is defined (or its label in the graph) to select the whole CTE: its zone and label stand out in the graph, its name and every place that reads it are highlighted in the code, and the panel lists the tables it is built from and where it is read.
 - **Highlight ruler** — a strip next to the editor scrollbar shows where highlighted lines are; ↑ / ↓ jump between them.
 - **Two views**
   - *Condensed*: the main join chain runs vertically, side tables branch to the right, and three or more identical sibling branches are folded into one stacked box (e.g. key/value property joins).
-  - *Extended*: layered left-to-right graph with three-line nodes and join-type badges.
+  - *Extended*: layered graph with three-line nodes and join-type badges. The flow runs right to left by default; the ← → ↓ ↑ buttons turn it. The automatic layout keeps each nested query (CTE, subquery, derived table, UNION branch) in its own frame, orders each layer to reduce crossings, routes long edges between the tables and spreads a wide fan (a star schema) over two or three staggered layers.
 - **Expand / collapse** any branch, *Expand all* / *Collapse all*.
-- **Move tables by hand** (Shift-drag moves the whole branch); positions are kept per tab and per view, *Reset positions* restores the automatic layout.
+- **Move tables by hand** (Shift-drag moves the whole branch); positions are kept per tab, per view and per flow direction, *Reset positions* restores the automatic layout.
 - **Auto-fit** keeps the whole graph in view; zooming or panning turns it off.
 - **Tabs** — several queries side by side, rename with double-click / ✎ / F2, close with undo.
-- **Undo / redo** per tab (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), including Format / Sample / Clear.
+- **Undo / redo** per tab (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), including Format / Clear.
+- **Samples** — on a first visit the page opens three sample queries (INDUS: 41 tables with nested joins and key/value properties; DSS: a 22-table data-warehouse query; CTE: three chained CTEs), each with a view arranged by hand. The *Samples* menu opens them again in new tabs.
 - **Save / open** — save all tabs or only the current one to a `.json` file (queries, names, folded branches, moved tables); open it again later, or open a `.sql` file as a new tab.
 - **Formatter** — re-indents the query, including nested joins with deferred `ON` clauses; it never changes a token.
 - **Insights** — nested joins, `RIGHT JOIN`s, tables joined only to filter (duplicate risk), repeated key/value joins (pivot candidates), `WHERE` filters that turn an outer join into an inner join, Cartesian products, unknown aliases.
 
-## What the parser understands
+## What the parser understands (T-SQL)
 
 `INNER` / `LEFT` / `RIGHT` / `FULL [OUTER] JOIN`, join hints (`LOOP`, `HASH`, `MERGE`, `REMOTE`), nested joins whose `ON` clause comes after the nested block, `CROSS JOIN`, `CROSS` / `OUTER APPLY`, old-style comma joins (linked through `WHERE`), `IN` / `EXISTS` / `ANY` / `ALL` / scalar subqueries, derived tables, `VALUES` lists, CTEs (`WITH`), `UNION` / `EXCEPT` / `INTERSECT` branches, table hints (`WITH (NOLOCK)`, `(NOLOCK)`), `TABLESAMPLE`, `FOR SYSTEM_TIME`, `PIVOT` / `UNPIVOT`, `TOP`, bracketed and quoted identifiers, `N'…'` strings and comments.
 
@@ -29,7 +35,7 @@ Limitation: only the first `SELECT` statement of the text is drawn; anything bef
 
 ## Usage
 
-Open `index.html` in a recent browser (Chrome, Edge, Firefox, Safari). Tabs, the current view and the panel layout are remembered in the browser's local storage.
+Open the [online version](https://arpe-io.github.io/SQL-Visualizer/), or open `index.html` in a recent browser (Chrome, Edge, Firefox, Safari). Tabs, the current view and the panel layout are remembered in the browser's local storage.
 
 ## Development
 
@@ -41,9 +47,33 @@ node --test tests/parser.test.mjs
 
 Requires Node.js 18 or later; no dependencies to install.
 
+## Embedding in the blogs
+
+The page is published as a static file and embedded in a frame, with a full-screen button around it, in:
+
+| Site | Copy of `index.html` | Frame wrapper | Article |
+| --- | --- | --- | --- |
+| blog.arpe.io (Docusaurus) | `static/tools/sql-visualizer.html` | `src/components/ToolEmbed` | `blog/tools/2026-12-04-arpe-sql-visualizer/index.md` |
+| architecture-performance.fr (Next.js) | `public/tools/sql-visualizer.html` | `src/components/ToolEmbed.tsx` | `content/blog/20261204_arpe-sql-visualizer/index.md` |
+
+The copies are not linked to this repository: after a change here, copy `index.html` again to both places.
+
+```sh
+cp index.html ../ARPEIO-WebBlog/static/tools/sql-visualizer.html
+cp index.html ../ArchitectureEtPerformance-Website/public/tools/sql-visualizer.html
+```
+
+All three serve the page from the site's own origin, so the queries a visitor types stay in that site's local storage and nothing leaves the browser.
+
+## Changing the samples
+
+Arrange the samples in the page (tabs, view, folded branches, moved tables), save all tabs with *Save…* as `Demo/SQLVizDemo.json`, then paste the file's content into the `<script type="application/json" id="demo">` block of `index.html`. The tests fail while the two differ.
+
 ## Repository layout
 
 ```
 index.html                 the application (HTML + CSS + JS, no dependencies)
+docs/dialects-plan.md      plan for the other SQL dialects
+Demo/SQLVizDemo.json       the built-in samples, saved with Save…; index.html embeds a copy
 tests/parser.test.mjs      parser / analyser / formatter tests (node:test)
 ```

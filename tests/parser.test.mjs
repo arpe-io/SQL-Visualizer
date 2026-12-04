@@ -1,5 +1,5 @@
 // Tests for the T-SQL parser, analyser and formatter embedded in index.html.
-// Run with: node --test tests/
+// Run with: node --test tests/parser.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -90,4 +90,40 @@ test('formatter keeps every token and is idempotent', () => {
   const f = formatSQL(q);
   assert.equal(tokens(f), tokens(q));
   assert.equal(formatSQL(f), f);
+});
+
+// Built-in samples: index.html embeds a copy of Demo/SQLVizDemo.json.
+const demoFile = JSON.parse(readFileSync(join(here, '..', 'Demo', 'SQLVizDemo.json'), 'utf8'));
+
+test('embedded samples match Demo/SQLVizDemo.json', () => {
+  const e = html.match(/<script type="application\/json" id="demo">([\s\S]*?)<\/script>/);
+  assert.ok(e, 'demo block not found in index.html');
+  assert.deepEqual(JSON.parse(e[1]), demoFile);
+});
+
+test('every sample query is read without error', () => {
+  assert.ok(demoFile.tabs.length > 0);
+  for (const t of demoFile.tabs) {
+    const A = analyse(t.query);
+    assert.ok(A.nodes.length > 1, `${t.name}: no join found`);
+    assert.equal(tokens(formatSQL(t.query)), tokens(t.query), `${t.name}: Format changed a token`);
+  }
+});
+
+test('a CTE records where its name is written', () => {
+  const q = 'WITH OrderTotals AS (SELECT o.id FROM Orders o) SELECT t.id FROM OrderTotals AS t';
+  const sc = analyse(q).scopes.find((s) => s.kind === 'cte');
+  assert.equal(q.slice(sc.nameAt.s, sc.nameAt.e), 'OrderTotals');
+  assert.equal(q.slice(sc.def.s, sc.def.e), 'OrderTotals AS (SELECT o.id FROM Orders o)');
+});
+
+test('every reference to a CTE is linked to it', () => {
+  const q = `WITH T AS (SELECT o.id, o.cust FROM Orders o),
+    G AS (SELECT COUNT(*) AS n FROM T),
+    C AS (SELECT cust, COUNT(*) AS n FROM T GROUP BY cust)
+    SELECT t.id FROM T AS t CROSS JOIN G AS g INNER JOIN C AS c ON c.cust = t.cust`;
+  const A = analyse(q);
+  const refs = A.nodes.filter((n) => n.kind === 'cte' && n.cte && n.cte.name === 'T');
+  assert.equal(refs.length, 3);
+  for (const n of refs) assert.ok(A.edges.some((e) => e.J.type === 'CTE' && e.a === n), `no CTE link from ${A.disp(n)}`);
 });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>T-SQL join visualizer</title>
+<title>Arpe - SQL Visualizer</title>
 <style>
 /* VOICE: precise, quiet developer tool — the query and its wiring, nothing else.
    IDEA: a wiring schematic — tables are components, joins are typed wires.
@@ -29,6 +29,17 @@ button{font:inherit}
 header{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding:10px 18px;border-top:5px solid var(--red);border-bottom:1px solid var(--line)}
 header h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
 header p{margin:0;color:var(--muted);font-size:13.5px}
+.hdact{margin-left:auto;display:flex;gap:8px;align-self:center}
+#dialects{border-bottom:1px solid var(--line);background:var(--soft);padding:10px 18px 12px}
+#dialects[hidden]{display:none}
+.dhead{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-bottom:8px;font-size:13.5px}
+#dlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:8px}
+.dl{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 11px;cursor:pointer;min-height:58px}
+.dl b{font-size:14px}.dl small{font-size:11.5px;color:var(--muted);line-height:1.3}
+.dl .st{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.dl[aria-checked=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}.dl[aria-checked=true] .st{color:var(--red)}
+.dl:disabled{cursor:default;opacity:.55}
+.dl:not(:disabled):hover,.dl:focus-visible{border-color:var(--red);outline:none}
 .lock{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:light-dark(#0f7b4f,#3ccf8e);border:1px solid currentColor;border-radius:999px;padding:2px 10px;white-space:nowrap}
 main{flex:1;display:flex;min-height:0}
 #left{flex:0 0 55%;display:flex;flex-direction:column;min-height:0}
@@ -69,11 +80,15 @@ svg.active .grp{opacity:.25}
 .tog{cursor:pointer}.tog circle{fill:var(--card);stroke-width:1.5}.tog path{stroke-width:1.8;fill:none}.tog text{font-size:10.5px;font-weight:700}
 .tog:hover circle{fill:var(--soft);stroke-width:2.4}
 svg.cond .node .t1{font-size:12px}svg.cond .node .t3{font-size:10.5px}svg.cond .node .sm{font:400 10.5px var(--mono);fill:var(--muted)}
-.segc{display:inline-flex}.segc .btn{border-radius:0}.segc .btn:first-child{border-radius:6px 0 0 6px}.segc .btn:last-child{border-radius:0 6px 6px 0;margin-left:-1px}
+.segc{display:inline-flex}.segc[hidden]{display:none}.segc .btn+.btn{margin-left:-1px}.segc .btn{border-radius:0}.segc .btn:first-child{border-radius:6px 0 0 6px}.segc .btn:last-child{border-radius:0 6px 6px 0;margin-left:-1px}
 .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 @media(max-width:1100px){.hint{display:none}}
 .grp .gl rect{stroke:none}
 .grp .gl text{font-size:10.5px;font-weight:700;fill:#fff}
+svg.active .grp.sel,svg.active .grp.nb{opacity:1}
+.grp.sel>rect{stroke-width:2.6;stroke-dasharray:none;fill:var(--der);fill-opacity:.07}
+.grp.nb>rect{stroke-width:2}
+.grp.sel .gl rect{stroke:var(--ink);stroke-width:1.5}
 #empty{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);text-align:center;padding:20px}
 #info{padding:4px 16px 14px;height:30%;flex:none;min-height:60px;overflow:auto;font-size:14px}
 #hsplit{flex:none;height:26px;display:flex;align-items:center;justify-content:center;gap:10px;border-top:1px solid var(--line);cursor:row-resize;touch-action:none;position:relative}
@@ -95,10 +110,15 @@ svg.cond .node .t1{font-size:12px}svg.cond .node .t3{font-size:10.5px}svg.cond .
 .errbox{border-left:4px solid var(--red);padding:6px 10px;background:light-dark(#fff1f2,#2a1215);margin-bottom:8px}
 </style>
 <header>
- <h1>T-SQL join visualizer</h1>
+ <h1>Arpe - SQL Visualizer</h1>
  <span class="lock">● Runs only in your browser — nothing is sent anywhere</span>
  <p>Edit or paste a query on the right: the graph is rebuilt as you type. Click a table or a join to light up its code; click the code to find it in the graph.</p>
+ <span class="hdact"><button class="btn" id="dtog" aria-expanded="false" aria-controls="dialects" title="Choose the SQL dialect">Dialect: <b id="dcur">T-SQL</b> ▾</button><button class="btn" id="fs" hidden>Full screen</button></span>
 </header>
+<section id="dialects" aria-label="SQL dialect" hidden>
+ <div class="dhead"><b>SQL dialect</b><span class="mut">T-SQL is read today. The other dialects are planned.</span><span class="sp"></span><button class="btn" id="dhide">Hide</button></div>
+ <div id="dlist" role="radiogroup" aria-label="SQL dialect"></div>
+</section>
 <main id="main">
  <section id="left" aria-label="Join graph">
   <div class="bar">
@@ -114,7 +134,7 @@ svg.cond .node .t1{font-size:12px}svg.cond .node .t3{font-size:10.5px}svg.cond .
    <span class="lg"><i class="dot" style="color:var(--sub)"></i>subquery</span>
    <span class="lg"><i class="dot" style="color:var(--der)"></i>CTE / derived</span>
   </div>
-  <div class="bar"><span class="segc" role="group" aria-label="View"><button class="btn" data-mode="condensed">Condensed</button><button class="btn" data-mode="extended">Extended</button></span><button class="btn" id="xall">Expand all</button><button class="btn" id="call">Collapse all</button><button class="btn" id="fit" title="Keep the whole graph in view. Zooming or panning turns it off.">Auto-fit</button><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="rlay" title="Forget nodes moved by hand">Reset positions</button><span class="hint">Drag a table to move it (Shift: with its branch) · drag the background to pan</span><span class="sp"></span><span id="stats"></span></div>
+  <div class="bar"><span class="segc" role="group" aria-label="View"><button class="btn" data-mode="condensed">Condensed</button><button class="btn" data-mode="extended">Extended</button></span><span class="segc" role="group" aria-label="Flow direction" id="orient"><button class="btn" data-or="rl" title="Flow from right to left">←</button><button class="btn" data-or="lr" title="Flow from left to right">→</button><button class="btn" data-or="tb" title="Flow from top to bottom">↓</button><button class="btn" data-or="bt" title="Flow from bottom to top">↑</button></span><button class="btn" id="xall">Expand all</button><button class="btn" id="call">Collapse all</button><button class="btn" id="fit" title="Keep the whole graph in view. Zooming or panning turns it off.">Auto-fit</button><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="rlay" title="Forget nodes moved by hand">Reset positions</button><span class="hint">Drag a table to move it (Shift: with its branch) · drag the background to pan</span><span class="sp"></span><span id="stats"></span></div>
   <div id="gw"><svg id="g" role="img" aria-label="Join graph"><g id="vp"></g></svg><div id="empty">No tables to draw yet.</div></div>
   <div id="hsplit" role="separator" aria-orientation="horizontal" title="Drag to resize"><span class="grip"></span><button class="btn itog" id="infotog">Hide details</button></div>
   <div id="info" aria-live="polite"></div>
@@ -146,6 +166,13 @@ svg.cond .node .t1{font-size:12px}svg.cond .node .t3{font-size:10.5px}svg.cond .
 .tabadd{flex:none;border:1px solid #2f3a48;background:#1c2430;color:#e6edf3;border-radius:6px;width:30px;height:30px;font-size:18px;line-height:1;cursor:pointer}
 .tabadd:hover,.tabadd:focus-visible{border-color:var(--red);outline:none}
 .dbtn:disabled{opacity:.35;cursor:default}
+.smpw{position:relative}
+#smpm{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:230px;background:#1c2430;border:1px solid #2f3a48;border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#smpm[hidden]{display:none}
+#smpm button{display:flex;justify-content:space-between;gap:14px;width:100%;text-align:left;background:none;border:0;color:#e6edf3;font:inherit;font-size:13px;padding:7px 10px;border-radius:5px;cursor:pointer}
+#smpm button:hover,#smpm button:focus-visible{background:#2a3442;outline:none}
+#smpm small{color:#8b96a5;font-size:12px}
+#smpm hr{border:0;border-top:1px solid #2f3a48;margin:4px 2px}
 #toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#1c2430;color:#e6edf3;border:1px solid #2f3a48;border-radius:8px;padding:8px 10px 8px 14px;font-size:13.5px;box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:5;max-width:90%}
 #toast[hidden]{display:none}
 #right{position:relative}
@@ -177,7 +204,7 @@ svg.stale #vp{pointer-events:none;opacity:.45}
 </style>
  <section id="right" aria-label="SQL editor">
   <div id="tabs"><div id="tablist" role="tablist" aria-label="Queries"></div><button id="addtab" class="tabadd" title="New query tab" aria-label="New query tab">+</button><span class="sp"></span><button class="dbtn" id="openf" title="Open a saved .json file (or a .sql file) as new tabs">Open…</button><button class="dbtn" id="savef">Save…</button><input type="file" id="fin" accept=".json,.sql,.txt,application/json" hidden></div>
-  <div class="bar"><button class="dbtn nv" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="dbtn nv" id="redo" title="Redo (Ctrl+Shift+Z / Ctrl+Y)" aria-label="Redo">↷</button><span id="hlnav" hidden><button class="dbtn nv" id="hprev" aria-label="Previous highlight" title="Previous highlight">↑</button><span id="hlpos"></span><button class="dbtn nv" id="hnext" aria-label="Next highlight" title="Next highlight">↓</button></span><span class="sp"></span><button class="dbtn" id="fmt">Format</button><button class="dbtn" id="smp">Sample</button><button class="dbtn" id="clrq">Clear</button></div>
+  <div class="bar"><button class="dbtn nv" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="dbtn nv" id="redo" title="Redo (Ctrl+Shift+Z / Ctrl+Y)" aria-label="Redo">↷</button><span id="hlnav" hidden><button class="dbtn nv" id="hprev" aria-label="Previous highlight" title="Previous highlight">↑</button><span id="hlpos"></span><button class="dbtn nv" id="hnext" aria-label="Next highlight" title="Next highlight">↓</button></span><span class="sp"></span><button class="dbtn" id="fmt">Format</button><span class="smpw"><button class="dbtn" id="smp" aria-haspopup="menu" aria-expanded="false" aria-controls="smpm" title="Open a sample query in a new tab">Samples ▾</button><div id="smpm" role="menu" aria-label="Sample queries" hidden></div></span><button class="dbtn" id="clrq">Clear</button></div>
   <div id="ed"><div id="gut"><div id="gutin"></div></div><div id="edw"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="SQL query"></textarea></div><div id="ruler" title="Highlights in the query — click or drag to jump"><div id="rmarks"></div><div id="rview"></div></div></div>
  <div id="toast" role="status" hidden></div>
  </section>
@@ -193,6 +220,191 @@ svg.stale #vp{pointer-events:none;opacity:.45}
  <div class="acts"><button class="btn" id="dcopy">Copy JSON</button><span class="sp"></span><button class="btn" id="dcancel">Cancel</button><button class="btn pri" id="dsave">Save</button></div>
 </div></div>
 
+<!-- Built-in samples: a copy of Demo/SQLVizDemo.json (a file saved with Save…). tests/parser.test.mjs checks that the two match. -->
+<script type="application/json" id="demo">
+{
+  "app": "tsql-join-visualizer",
+  "version": 1,
+  "savedAt": "2026-12-04T17:30:39.706Z",
+  "mode": "extended",
+  "active": 0,
+  "tabs": [
+    {
+      "name": "INDUS",
+      "query": "SELECT\n    dbo.SegmentRequirement.SegmentRequirementGlobalId AS RefTournee,\n    dbo.SegmentRequirement.ID AS Tournee,\n    SegmentRequirement_1.SegmentRequirementGlobalId AS RefComp,\n    SegmentRequirement_1.ID AS NumComp,\n    SegmentRequirement_2.ID AS Groupage,\n    md.Name AS MatiereID,\n    EquSrc.ID AS CuveOrigine,\n    mr.Quantity AS VolumeCuveOrigine,\n    UOMSrc.Name AS UOM_Volume,\n    mrpv1.ValueString AS CodeProduitOrigine,\n    mrpv2.ValueString AS FamilleProduitOrigine,\n    mrpv3.ValueString AS cdCepage,\n    mrpv4.ValueString AS cdFraction,\n    mrpv5.ValueString AS cdCru,\n    mrpv6.ValueString AS FamilleCru,\n    mrpv7.ValueString AS GrandeFamilleCru,\n    mrpv8.ValueString AS Marcs,\n    mrpv9.ValueString AS GUIDTiersOrigine,\n    mrpv10.ValueString AS CodeTiersOrigine,\n    mrpv11.ValueString AS OrigineRaisinVin,\n    mrpv12.ValueString AS CritereQualiFiliere,\n    mrpv13.ValueString AS CritereQualiSulfi,\n    mrpv14.ValueString AS CritereQualiDefaut,\n    dbo.Value.ValueString AS EchantillonID\nFROM dbo.Value\nRIGHT OUTER JOIN dbo.SegmentParameter\n    ON dbo.Value.ValueGlobalId = dbo.SegmentParameter.ValueGlobalId\nRIGHT OUTER JOIN dbo.OperationsSchedule AS osc\n    INNER JOIN dbo.OperationsRequest AS ore\n        ON ore.OperationsScheduleGlobalId = osc.OperationsScheduleGlobalId\n        AND osc.OperationsTypeGlobalId IN (\n            SELECT\n                OperationsTypeGlobalId\n            FROM dbo.OperationsType\n            WHERE (ID = 'DetailComp'))\n    INNER JOIN dbo.SegmentRequirement\n        ON dbo.SegmentRequirement.OperationsRequestGlobalId = ore.OperationsRequestGlobalId\n    INNER JOIN dbo.JobOrder\n        ON dbo.JobOrder.SegmentRequirementGlobalId = dbo.SegmentRequirement.SegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_1\n        ON dbo.SegmentRequirement.SegmentRequirementGlobalId = SegmentRequirement_1.ParentSegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_2\n        ON SegmentRequirement_1.SegmentRequirementGlobalId = SegmentRequirement_2.ParentSegmentRequirementGlobalId\n    ON dbo.SegmentParameter.SegmentRequirementGlobalId = SegmentRequirement_1.SegmentRequirementGlobalId\n    AND dbo.SegmentParameter.ID = 'EchantillonID'\nLEFT OUTER JOIN dbo.MaterialRequirement AS mr\n    ON mr.SegmentRequirementGlobalId = SegmentRequirement_2.SegmentRequirementGlobalId\nLEFT OUTER JOIN dbo.MaterialDefinition AS md\n    ON mr.MaterialDefinitionGlobalId = md.MaterialDefinitionGlobalId\nLEFT OUTER JOIN dbo.Equipment AS EquSrc\n    ON mr.StorageLocationGlobalId = EquSrc.EquipmentGlobalId\nLEFT OUTER JOIN dbo.UnitOfMeasure AS UOMSrc\n    ON mr.UnitOfMeasureGlobalId = UOMSrc.UnitOfMeasureGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp1\n    ON mr.MaterialRequirementGlobalId = mrp1.MaterialRequirementGlobalId\n    AND mrp1.ID = 'CodeProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv1\n    ON mrpv1.ValueGlobalId = mrp1.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp2\n    ON mr.MaterialRequirementGlobalId = mrp2.MaterialRequirementGlobalId\n    AND mrp2.ID = 'FamilleProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv2\n    ON mrpv2.ValueGlobalId = mrp2.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp3\n    ON mr.MaterialRequirementGlobalId = mrp3.MaterialRequirementGlobalId\n    AND mrp3.ID = 'cdCepage'\nLEFT OUTER JOIN dbo.Value AS mrpv3\n    ON mrpv3.ValueGlobalId = mrp3.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp4\n    ON mr.MaterialRequirementGlobalId = mrp4.MaterialRequirementGlobalId\n    AND mrp4.ID = 'cdFraction'\nLEFT OUTER JOIN dbo.Value AS mrpv4\n    ON mrpv4.ValueGlobalId = mrp4.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp5\n    ON mr.MaterialRequirementGlobalId = mrp5.MaterialRequirementGlobalId\n    AND mrp5.ID = 'cdCru'\nLEFT OUTER JOIN dbo.Value AS mrpv5\n    ON mrpv5.ValueGlobalId = mrp5.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp6\n    ON mr.MaterialRequirementGlobalId = mrp6.MaterialRequirementGlobalId\n    AND mrp6.ID = 'FamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv6\n    ON mrpv6.ValueGlobalId = mrp6.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp7\n    ON mr.MaterialRequirementGlobalId = mrp7.MaterialRequirementGlobalId\n    AND mrp7.ID = 'GrandeFamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv7\n    ON mrpv7.ValueGlobalId = mrp7.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp8\n    ON mr.MaterialRequirementGlobalId = mrp8.MaterialRequirementGlobalId\n    AND mrp8.ID = 'Marcs'\nLEFT OUTER JOIN dbo.Value AS mrpv8\n    ON mrpv8.ValueGlobalId = mrp8.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp9\n    ON mr.MaterialRequirementGlobalId = mrp9.MaterialRequirementGlobalId\n    AND mrp9.ID = 'GUIDTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv9\n    ON mrpv9.ValueGlobalId = mrp9.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp10\n    ON mr.MaterialRequirementGlobalId = mrp10.MaterialRequirementGlobalId\n    AND mrp10.ID = 'CodeTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv10\n    ON mrpv10.ValueGlobalId = mrp10.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp11\n    ON mr.MaterialRequirementGlobalId = mrp11.MaterialRequirementGlobalId\n    AND mrp11.ID = 'OrigineRaisinVin'\nLEFT OUTER JOIN dbo.Value AS mrpv11\n    ON mrpv11.ValueGlobalId = mrp11.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp12\n    ON mr.MaterialRequirementGlobalId = mrp12.MaterialRequirementGlobalId\n    AND mrp12.ID = 'CritereQualiFiliere'\nLEFT OUTER JOIN dbo.Value AS mrpv12\n    ON mrpv12.ValueGlobalId = mrp12.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp13\n    ON mr.MaterialRequirementGlobalId = mrp13.MaterialRequirementGlobalId\n    AND mrp13.ID = 'CritereQualiSulfi'\nLEFT OUTER JOIN dbo.Value AS mrpv13\n    ON mrpv13.ValueGlobalId = mrp13.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp14\n    ON mr.MaterialRequirementGlobalId = mrp14.MaterialRequirementGlobalId\n    AND mrp14.ID = 'CritereQualiDefaut'\nLEFT OUTER JOIN dbo.Value AS mrpv14\n    ON mrpv14.ValueGlobalId = mrp14.ValueGlobalId\n",
+      "collapsed": [
+        "0:mr"
+      ],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {},
+        "extended-lr": {
+          "0:osc": {
+            "dx": 412.0806106587951,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": 69.00878885977721,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": 64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": -108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": 20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": 9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": -15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": -24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": -14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": 401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        },
+        "extended-rl": {
+          "0:osc": {
+            "dx": -412.08061065879514,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": -69.00878885977716,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": -64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": 108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": -20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": -9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": 15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": 24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": 14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": -401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        }
+      }
+    },
+    {
+      "name": "DSS",
+      "query": "SELECT\n    admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME,\n    admbowh.VW_PAYS.LB_PAYS,\n    admbowh.VW_DIVISION.LB_DIVISION,\n    admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION,\n    admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE,\n    admbowh.VW_MARQUE.LB_MARQUE,\n    admbowh.VW_SEGMENT.LB_SEGMENT,\n    admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL,\n    admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE,\n    admbowh.VW_FAMILLE.LB_FAMILLE,\n    admbowh.VW_FAMILLE.CD_FAMILLE,\n    admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE,\n    admbowh.VW_GAMME.CD_GAMME,\n    admbowh.VW_GAMME.LB_GAMME,\n    admbowh.VW_PHASE.LB_PHASE,\n    admbowh.PRODUCT.STOCK_CODE,\n    admbowh.PRODUCT.PRODUCT_NAME,\n    admbowh.VW_FORMAT.LB_FORMAT,\n    admbowh.TIME_DAYS.YEAR_NO,\n    right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM0_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM1_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM2_CNS),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM2),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM2),\n    DIRECTION_REGION.EMPLOYEE_ID,\n    admbowh.EMPLOYEE.EMPLOYEE_NAME,\n    admbowh.EMPLOYEE.EMPLOYEE_ID,\n    CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end,\n    admbowh.VW_COULEUR.LB_COULEUR,\n    admbowh.VW_ASPECT.LB_ASPECT\nFROM admbowh.EMPLOYEE\nRIGHT JOIN admbowh.V33_AGR_CA_1050\n    ON (admbowh.EMPLOYEE.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_CHEF_SECTEUR AND admbowh.V33_AGR_CA_1050.TYPE_CA = 'C')\nINNER JOIN admbowh.VW_PAYS\n    ON (admbowh.V33_AGR_CA_1050.ID_PAYS = admbowh.VW_PAYS.ID_PAYS)\nINNER JOIN admbowh.TIME_DAYS\n    ON (admbowh.V33_AGR_CA_1050.DT_PERIODE = admbowh.TIME_DAYS.DAY_DATE)\nINNER JOIN admbowh.VW_SUPER_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.VW_SUPER_FAMILLE.ID_SUPER_FAMILLE)\nINNER JOIN admbowh.VW_SUPER_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_MARQUE = admbowh.VW_SUPER_MARQUE.ID_SUPER_MARQUE)\nINNER JOIN admbowh.VW_SEGMENT\n    ON (admbowh.V33_AGR_CA_1050.ID_SEGMENT = admbowh.VW_SEGMENT.ID_SEGMENT)\nINNER JOIN admbowh.VW_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_FAMILLE = admbowh.VW_FAMILLE.ID_FAMILLE)\nINNER JOIN admbowh.LEGAL_ENTITY\n    ON (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_KEY = admbowh.V33_AGR_CA_1050.ID_SOCIETE)\nINNER JOIN admbowh.VW_SOUS_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SOUS_FAMILLE = admbowh.VW_SOUS_FAMILLE.ID_SOUS_FAMILLE)\nINNER JOIN admbowh.VW_FORMAT\n    ON (admbowh.V33_AGR_CA_1050.ID_FORMAT = admbowh.VW_FORMAT.ID_FORMAT)\nINNER JOIN admbowh.PRODUCT\n    ON (admbowh.V33_AGR_CA_1050.ID_ARTICLE = admbowh.PRODUCT.PRODUCT_KEY)\nINNER JOIN admbowh.VW_COULEUR\n    ON (admbowh.PRODUCT.V33_ID_COULEUR = admbowh.VW_COULEUR.ID_COULEUR)\nINNER JOIN admbowh.VW_ASPECT\n    ON (admbowh.PRODUCT.V33_ID_ASPECT = admbowh.VW_ASPECT.ID_ASPECT)\nINNER JOIN admbowh.VW_PHASE\n    ON (admbowh.PRODUCT.V33_ID_PHASE = admbowh.VW_PHASE.ID_PHASE)\nINNER JOIN admbowh.VW_SOUS_DIVISION\n    ON (admbowh.VW_SOUS_DIVISION.ID_SOUS_DIVISION = admbowh.V33_AGR_CA_1050.ID_SOUS_DIVISION)\nINNER JOIN admbowh.VW_DIVISION\n    ON (admbowh.VW_DIVISION.ID_DIVISION = admbowh.V33_AGR_CA_1050.ID_DIVISION)\nINNER JOIN admbowh.EMPLOYEE DIRECTION_REGION\n    ON (DIRECTION_REGION.EMPLOYEE_ROLE = 'DR' AND DIRECTION_REGION.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_DIR_REGION_CS)\nINNER JOIN admbowh.VW_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_MARQUE = admbowh.VW_MARQUE.ID_MARQUE)\nINNER JOIN admbowh.VW_NATION_EXPORT\n    ON (admbowh.VW_NATION_EXPORT.ID_NATION_EXPORT = admbowh.V33_AGR_CA_1050.ID_NATION_EXPORT)\nINNER JOIN admbowh.VW_GAMME\n    ON (admbowh.V33_AGR_CA_1050.ID_GAMME = admbowh.VW_GAMME.ID_GAMME)\nINNER JOIN admbowh.CORRES_SFAM_SEGCIAL\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.CORRES_SFAM_SEGCIAL.ID_SUPER_FAMILLE)\nWHERE (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_CODE IN (1) AND admbowh.VW_DIVISION.CD_DIVISION IN ('01   ') AND admbowh.TIME_DAYS.YEAR_NO = '2013' AND right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2) BETWEEN '01' AND '12' AND admbowh.VW_SUPER_MARQUE.CD_SUPER_MARQUE IN ('L'))\nGROUP BY admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME, admbowh.VW_PAYS.LB_PAYS, admbowh.VW_DIVISION.LB_DIVISION, admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION, admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE, admbowh.VW_MARQUE.LB_MARQUE, admbowh.VW_SEGMENT.LB_SEGMENT, admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL, admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE, admbowh.VW_FAMILLE.LB_FAMILLE, admbowh.VW_FAMILLE.CD_FAMILLE, admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE, admbowh.VW_GAMME.CD_GAMME, admbowh.VW_GAMME.LB_GAMME, admbowh.VW_PHASE.LB_PHASE, admbowh.PRODUCT.STOCK_CODE, admbowh.PRODUCT.PRODUCT_NAME, admbowh.VW_FORMAT.LB_FORMAT, admbowh.TIME_DAYS.YEAR_NO, right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2), DIRECTION_REGION.EMPLOYEE_ID, admbowh.EMPLOYEE.EMPLOYEE_NAME, admbowh.EMPLOYEE.EMPLOYEE_ID, CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end, admbowh.VW_COULEUR.LB_COULEUR, admbowh.VW_ASPECT.LB_ASPECT\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "CTE",
+      "query": "    WITH OrderTotals\n    AS (\n        SELECT  O.orderid ,\n                O.custid ,\n                SUM(OD.qty * OD.unitprice * ( 1 - OD.discount )) AS val\n        FROM    Sales.Orders AS O\n                INNER JOIN Sales.OrderDetails AS OD ON O.orderid = OD.orderid\n        GROUP BY O.orderid ,\n                O.custid ) ,\n        GrandTotal\n    AS ( SELECT SUM(val) AS grandtotalval\n         FROM   OrderTotals ) ,\n        CustomerTotals\n    AS ( SELECT custid ,\n                SUM(val) AS custtotalval\n         FROM   OrderTotals\n         GROUP BY custid )\n    SELECT  O.orderid ,\n            O.custid ,\n            CAST(O.val AS NUMERIC(12, 2)) AS val ,\n            CAST(O.val / G.grandtotalval * 100.0 AS NUMERIC(5, 2)) AS pctall ,\n            CAST(O.val / C.custtotalval * 100.0 AS NUMERIC(5, 2)) AS pctcust\n    FROM    OrderTotals AS O\n            CROSS JOIN GrandTotal AS G\n            INNER JOIN CustomerTotals AS C ON O.custid = C.custid;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {},
+        "extended-lr": {
+          "0:o": {
+            "dx": 0,
+            "dy": -18.666666666666686
+          },
+          "1:o": {
+            "dx": -47.92936975815712,
+            "dy": -191.24706582462088
+          },
+          "1:od": {
+            "dx": -45.35313029054896,
+            "dy": -134.52050312506256
+          },
+          "0:g": {
+            "dx": -33.735620320990336,
+            "dy": -119.38306747700483
+          },
+          "2:ordertotals": {
+            "dx": -17.341204474953997,
+            "dy": -192.41176470588235
+          },
+          "0:c": {
+            "dx": -3.497771609084907,
+            "dy": -38.185120077694165
+          },
+          "3:ordertotals": {
+            "dx": 11.105910357307039,
+            "dy": -15.588235294117652
+          }
+        },
+        "extended-rl": {
+          "0:o": {
+            "dx": 0,
+            "dy": -18.666666666666686
+          },
+          "1:o": {
+            "dx": 47.92936975815701,
+            "dy": -191.24706582462088
+          },
+          "1:od": {
+            "dx": 45.35313029054896,
+            "dy": -134.52050312506256
+          },
+          "0:g": {
+            "dx": 33.735620320990336,
+            "dy": -119.38306747700483
+          },
+          "2:ordertotals": {
+            "dx": 17.341204474953884,
+            "dy": -192.41176470588235
+          },
+          "0:c": {
+            "dx": 3.497771609084907,
+            "dy": -38.185120077694165
+          },
+          "3:ordertotals": {
+            "dx": -11.105910357307039,
+            "dy": -15.588235294117652
+          }
+        }
+      }
+    }
+  ]
+}
+</script>
 <script>
 {
 /* ======================= Tokenizer & parser (pure, no DOM) ======================= */
@@ -332,7 +544,7 @@ function parseSQL(src){
    const name=clean(nt);if(atOp('('))skipParens();if(!at('AS'))err('Expected AS after the CTE name');k++;
    if(!atOp('('))err('Expected "(" after AS');k++;
    const cs=newScope(scope,'cte');cs.name=name;scope.ctes[name.toLowerCase()]=cs;
-   parseQuery(cs);if(!atOp(')'))err('Expected ")" to close the CTE');cs.def={s:nt.s,e:P[k].e};k++;
+   parseQuery(cs);if(!atOp(')'))err('Expected ")" to close the CTE');cs.def={s:nt.s,e:P[k].e};cs.nameAt={s:nt.s,e:nt.e};k++;
    if(atOp(',')){k++;continue}break}}
  function mkItem(scope,ex){
   const a=ex.si,b=ex.ei;let alias=null,aliasTok=null;
@@ -419,7 +631,8 @@ function analyse(src){
    addEdge(anc,r0,virt(pr.kind,sc,[[pr.s,pr.e]],{not:pr.not,sub:sc}))}
   if(sc.kind==='derived'&&sc.owner&&r0)addEdge(sc.owner,r0,virt('DERIVED',sc,[[sc.owner.s,sc.owner.e]],{sub:sc}));
   if(sc.kind==='union'&&r0)addEdge(root(sc.unionOf),r0,virt(sc.kw.v,sc,[[sc.kw.s,sc.kw.e]],{sub:sc}))}
- for(const n of nodes)if(n.kind==='cte'&&n.cte&&!n.cte.linked&&root(n.cte)){n.cte.linked=true;addEdge(n,root(n.cte),virt('CTE',n.cte,[[n.cte.def.s,n.cte.def.e]],{sub:n.cte}))}
+ // every reference to a CTE is linked to it (not only the first one): the layout keeps one of these links in its tree and draws the others too
+ for(const n of nodes)if(n.kind==='cte'&&n.cte&&root(n.cte))addEdge(n,root(n.cte),virt('CTE',n.cte,[[n.cte.def.s,n.cte.def.e],[n.s,n.e]],{sub:n.cte}));
 
  // ---- insights
  const all=[...joins,...vj],cnt={};joins.forEach(J=>cnt[J.type]=(cnt[J.type]||0)+1);
@@ -490,10 +703,8 @@ function formatSQL(src){
 /*PARSER-END*/
 
 /* ======================= UI ======================= */
-const SAMPLE=`SELECT        dbo.SegmentRequirement.SegmentRequirementGlobalId AS RefTournee, dbo.SegmentRequirement.ID AS Tournee, SegmentRequirement_1.SegmentRequirementGlobalId AS RefComp, SegmentRequirement_1.ID AS NumComp, SegmentRequirement_2.ID AS Groupage, md.Name AS MatiereID, EquSrc.ID AS CuveOrigine, mr.Quantity AS VolumeCuveOrigine, UOMSrc.Name AS UOM_Volume, ${Array.from({length:14},(_,i)=>`mrpv${i+1}.ValueString AS P${i+1}`).join(', ')}, dbo.Value.ValueString AS EchantillonID FROM dbo.Value RIGHT OUTER JOIN dbo.SegmentParameter ON dbo.Value.ValueGlobalId = dbo.SegmentParameter.ValueGlobalId RIGHT OUTER JOIN dbo.OperationsSchedule AS osc INNER JOIN dbo.OperationsRequest AS ore ON ore.OperationsScheduleGlobalId = osc.OperationsScheduleGlobalId AND osc.OperationsTypeGlobalId IN (SELECT OperationsTypeGlobalId FROM dbo.OperationsType WHERE (ID = 'DetailComp')) INNER JOIN dbo.SegmentRequirement ON dbo.SegmentRequirement.OperationsRequestGlobalId = ore.OperationsRequestGlobalId INNER JOIN dbo.JobOrder ON dbo.JobOrder.SegmentRequirementGlobalId = dbo.SegmentRequirement.SegmentRequirementGlobalId INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_1 ON dbo.SegmentRequirement.SegmentRequirementGlobalId = SegmentRequirement_1.ParentSegmentRequirementGlobalId INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_2 ON SegmentRequirement_1.SegmentRequirementGlobalId = SegmentRequirement_2.ParentSegmentRequirementGlobalId ON dbo.SegmentParameter.SegmentRequirementGlobalId = SegmentRequirement_1.SegmentRequirementGlobalId AND dbo.SegmentParameter.ID = 'EchantillonID' LEFT OUTER JOIN dbo.MaterialRequirement AS mr ON mr.SegmentRequirementGlobalId = SegmentRequirement_2.SegmentRequirementGlobalId LEFT OUTER JOIN dbo.MaterialDefinition AS md ON mr.MaterialDefinitionGlobalId = md.MaterialDefinitionGlobalId LEFT OUTER JOIN dbo.Equipment AS EquSrc ON mr.StorageLocationGlobalId = EquSrc.EquipmentGlobalId LEFT OUTER JOIN dbo.UnitOfMeasure AS UOMSrc ON mr.UnitOfMeasureGlobalId = UOMSrc.UnitOfMeasureGlobalId ${['CodeProduitOrigine','FamilleProduitOrigine','cdCepage','cdFraction','cdCru','FamilleCru','GrandeFamilleCru','Marcs','GUIDTiersOrigine','CodeTiersOrigine','OrigineRaisinVin','CritereQualiFiliere','CritereQualiSulfi','CritereQualiDefaut'].map((p,i)=>`LEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp${i+1} ON mr.MaterialRequirementGlobalId = mrp${i+1}.MaterialRequirementGlobalId AND mrp${i+1}.ID = '${p}' LEFT OUTER JOIN dbo.Value AS mrpv${i+1} ON mrpv${i+1}.ValueGlobalId = mrp${i+1}.ValueGlobalId`).join(' ')}`
- .replace(/AS P(\d+)/g,(m,n)=>'AS '+['CodeProduitOrigine','FamilleProduitOrigine','cdCepage','cdFraction','cdCru','FamilleCru','GrandeFamilleCru','Marcs','GUIDTiersOrigine','CodeTiersOrigine','OrigineRaisinVin','CritereQualiFiliere','CritereQualiSulfi','CritereQualiDefaut'][n-1]);
-
 const $=id=>document.getElementById(id);
+let DEMO={tabs:[]};try{DEMO=JSON.parse($('demo').textContent)}catch(_){}
 const src=$('src'),hl=$('hl'),gutin=$('gutin'),svg=$('g'),vp=$('vp'),gw=$('gw'),info=$('info');
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
@@ -557,8 +768,11 @@ function showError(){
  svg.classList.add('active');
  info.innerHTML=`<div class="errbox"><b>Can't read the query yet</b> — ${esc(ERR.msg)} <button class="ln" data-pos="${ERR.s}">line ${lineAt(ERR.s)}</button></div><p>The graph shows the last version that could be read. Keep typing; it updates as soon as the query parses again.</p>`}
 
-let MODE='condensed';try{MODE=localStorage.getItem('tsql-viz-mode')||'condensed'}catch(_){}
+let MODE=DEMO.mode==='extended'?'extended':'condensed';try{MODE=localStorage.getItem('tsql-viz-mode')||MODE}catch(_){}
 let OFF={condensed:{},extended:{}};
+/* flow direction of the extended view; hand positions are kept per view and per direction ("extended" holds those of earlier versions, which used another layout) */
+let ORIENT='rl';try{const o=localStorage.getItem('tsql-viz-orient');if(['rl','lr','tb','bt'].includes(o))ORIENT=o}catch(_){}
+const HORIZ=()=>ORIENT==='rl'||ORIENT==='lr',LK=()=>MODE==='condensed'?'condensed':'extended-'+ORIENT,offs=()=>OFF[LK()]||(OFF[LK()]={});
 const saveOff=()=>saveTabs();
 let AUTO=true;try{AUTO=localStorage.getItem('tsql-viz-auto')!=='0'}catch(_){}
 const COLL=new Set(),EXP=new Set();
@@ -569,7 +783,7 @@ function uniqArr(a){return[...new Set(a)]}
 function outsLine(o,max){o=uniqArr(o);if(!o.length)return null;let s='→ '+o[0],i=1;while(i<o.length&&(s+', '+o[i]).length<max){s+=', '+o[i];i++}if(i<o.length)s+=` +${o.length-i}`;return s}
 function buildTree(){
  const N=A.nodes,adj=new Map(N.map(n=>[n,[]]));
- A.edges.forEach(e=>{adj.get(e.a).push(e.b);adj.get(e.b).push(e.a)});adj.forEach(l=>l.sort((x,y)=>x.s-y.s));
+ A.edges.forEach(e=>{adj.get(e.a).push(e.b);if(e.J.type!=='CTE')adj.get(e.b).push(e.a)});adj.forEach(l=>l.sort((x,y)=>x.s-y.s));
  const order=[...N].sort((a,b)=>a.s-b.s),main=A.scopes[0],r0=order.find(n=>n.scope===main&&!n.nullable)||order[0];
  const seen=new Set(),kids=new Map(),parent=new Map(),roots=[];
  const bfs=r=>{seen.add(r);r.depth=0;kids.set(r,[]);const q=[r];while(q.length){const n=q.shift();for(const m of adj.get(n)){if(seen.has(m))continue;seen.add(m);m.depth=n.depth+1;kids.get(n).push(m);parent.set(m,n);kids.set(m,[]);q.push(m)}}roots.push(r)};
@@ -589,6 +803,98 @@ function measure(v){
   v.c3=v.l3;v.w=Math.min(320,Math.max(70,v.c1.length*7.2+(v.c2?v.c2.length*6.7+8:0)+22,v.c3.length*6.1+22));v.h=DIM().H;return}
  const L=[v.l2,v.l3];
  v.w=Math.min(340,Math.max(130,Math.max(v.l1.length*7.4,...L.map(l=>l.length*6.4))+28));v.h=DIM().H}
+/* Extended view: layered layout (Sugiyama style).
+   - Every nested query (CTE, subquery, derived table, UNION branch) is laid out first, then placed in its parent as one block,
+     with room for its frame and label: groups never overlap and their tables are never mixed with others.
+   - Layers follow the joins from the main table; a CTE comes after every query that reads it.
+   - Each layer is ordered to reduce edge crossings (barycenter sweeps); edges longer than one layer go through
+     reserved dummy slots, so they never cross a table.
+   - Positions across the flow come from alternate passes that pull each item toward its neighbours, solved exactly
+     under the no-overlap constraints (isotonic regression).
+   Computed along a canonical axis (m along the flow, c across it), then turned for the chosen direction. */
+let ROUTES=new Map(),ECHILD=new Map();
+function pav(t,w){const bl=[];for(let i=0;i<t.length;i++){bl.push({v:t[i],w:w[i],n:1});while(bl.length>1&&bl[bl.length-2].v>bl[bl.length-1].v){const b=bl.pop(),a=bl[bl.length-1];a.v=(a.v*a.w+b.v*b.w)/(a.w+b.w);a.w+=b.w;a.n+=b.n}}const r=[];for(const b of bl)for(let k=0;k<b.n;k++)r.push(b.v);return r}
+function layered(){ECHILD=new Map();
+ const H=HORIZ(),LG=H?88:70,SEP=H?18:26,DS=12,PAD=14,LAB=10,lab=H?'c0':ORIENT==='tb'?'m0':'m1';
+ const main=A.scopes[0],par=sc=>sc===main?null:(sc.parent||main);
+ const vis=VIS.filter(v=>v.n),idx=new Map(vis.map((v,i)=>[v,i]));
+ const E=[];for(const e of A.edges){const a=e.a.v,b=e.b.v;if(!a||!b||a===b)continue;let f;
+  if(e.J.type==='CTE')f=true;else if(TREE.parent.get(e.b)===e.a)f=true;else if(TREE.parent.get(e.a)===e.b)f=false;else f=(a.depth-b.depth||idx.get(a)-idx.get(b))<=0;
+  E.push({e,u:f?a:b,w:f?b:a})}
+ const kidsOf=new Map();A.scopes.forEach(sc=>{const p=par(sc);if(p)(kidsOf.get(p)||kidsOf.set(p,[]).get(p)).push(sc)});
+ const BL=new Map();ROUTES=new Map();
+ function lay(sc){
+  for(const k of kidsOf.get(sc)||[]){const b=lay(k);if(b)BL.set(k,b)}
+  const items=[...vis.filter(v=>v.n.scope===sc).map(v=>({v,em:H?v.w:v.h,ec:H?v.h:v.w,s:v.n.s})),...(kidsOf.get(sc)||[]).filter(k=>BL.has(k)).map(k=>BL.get(k))];
+  if(!items.length)return null;
+  const byV=new Map(items.filter(i=>i.v).map(i=>[i.v,i]));
+  const rep=v=>{if(v.n.scope===sc)return byV.get(v);let t=v.n.scope;while(t&&par(t)!==sc)t=par(t);return t?BL.get(t)||null:null};
+  // edges between the items of this level
+  const pairs=new Map();for(const x of E){const a=rep(x.u),b=rep(x.w);if(!a||!b||a===b)continue;const k=items.indexOf(a)+'>'+items.indexOf(b);(pairs.get(k)||pairs.set(k,{a,b,es:[]}).get(k)).es.push(x)}
+  const P=[...pairs.values()],out=new Map(items.map(i=>[i,[]]));P.forEach(p=>out.get(p.a).push(p));
+  // break cycles (DFS from sources, in text order), then longest-path layers
+  const st=new Map(),ord=[...items].sort((a,b)=>P.some(p=>p.b===a)-P.some(p=>p.b===b)||a.s-b.s);
+  const dfs=i=>{st.set(i,1);for(const p of out.get(i).sort((x,y)=>x.b.s-y.b.s)){const s=st.get(p.b)||0;if(s===1)p.rev=true;else if(!s)dfs(p.b)}st.set(i,2)};
+  ord.forEach(i=>{if(!st.get(i))dfs(i)});
+  const D=P.map(p=>p.rev?{f:p.b,t:p.a,p}:{f:p.a,t:p.b,p}),ind=new Map(items.map(i=>[i,0]));D.forEach(d=>ind.set(d.t,ind.get(d.t)+1));
+  const L=new Map(),q=ord.filter(i=>!ind.get(i));q.forEach(i=>L.set(i,0));
+  while(q.length){const i=q.shift();for(const d of D)if(d.f===i){L.set(d.t,Math.max(L.get(d.t)||0,L.get(i)+1));ind.set(d.t,ind.get(d.t)-1);if(!ind.get(d.t))q.push(d.t)}}
+  items.forEach(i=>{if(!L.has(i))L.set(i,0)});
+  for(const i of items){if(D.some(d=>d.t===i))continue;const su=D.filter(d=>d.f===i).map(d=>L.get(d.t));if(su.length)L.set(i,Math.max(0,Math.min(...su)-1))}
+  for(const h of items){const lv=D.filter(d=>d.f===h&&d.t.v&&L.get(d.t)===L.get(h)+1&&!D.some(x=>x!==d&&(x.t===d.t||x.f===d.t))).map(d=>d.t).sort((a,b)=>a.s-b.s);
+   if(lv.length<6)continue;const k=lv.length<=12?2:3;lv.forEach((t,j)=>L.set(t,L.get(h)+1+j%k))}
+  // layers, with dummy slots for long edges
+  const nL=Math.max(...items.map(i=>L.get(i)))+1,layers=Array.from({length:nL},()=>[]),seg=[];
+  items.forEach(i=>{i.l=L.get(i);i.up=[];i.dn=[]});
+  const link=(x,y)=>{seg.push({x,y});y.dn.push(x);x.up.push(y)};
+  for(const d of D){let a=d.f,span=d.t.l-d.f.l;d.p.pts=[];
+   for(let k=1;k<span;k++){const z={d:true,em:0,ec:DS,l:a.l+1,up:[],dn:[],s:d.t.s-.01};d.p.pts.push(z);link(a,z);a=z}
+   if(span>0)link(a,d.t);else if(span<0){/* reversed edge kept for the drawing only */}}
+  for(const i of items)layers[i.l].push(i);for(const d of D)for(const z of d.p.pts)layers[z.l].push(z);
+  const ext=[],lane=new Map();for(const x of E){const iu=within(x.u.n.scope,sc),iw=within(x.w.n.scope,sc);if(iu!==iw){const it=rep(iu?x.u:x.w);if(it)ext.push({x,out:iu,it})}}
+  for(const z of ext){const k=items.indexOf(z.it)+(z.out?'o':'i');if(lane.has(k))continue;const ds=[],mk=l=>({d:true,em:0,ec:DS,l,up:[],dn:[],s:z.it.s+(z.out?.4:-.4)});
+   if(z.out){let a=z.it;for(let l=z.it.l+1;l<nL;l++){const d=mk(l);ds.push(d);link(a,d);a=d}}
+   else{for(let l=0;l<z.it.l;l++)ds.push(mk(l));for(let i=0;i+1<ds.length;i++)link(ds[i],ds[i+1]);if(ds.length)link(ds[ds.length-1],z.it)}
+   lane.set(k,ds);ds.forEach(d=>layers[d.l].push(d))}
+  // initial order: depth-first from the sources, children in text order
+  let n=0;const seen=new Set(),walk=i=>{if(seen.has(i))return;seen.add(i);i.o0=n++;[...i.up].sort((a,b)=>a.s-b.s).forEach(walk)};
+  layers.forEach(l=>[...l].sort((a,b)=>a.s-b.s).forEach(walk));
+  layers.forEach(l=>{l.sort((a,b)=>a.o0-b.o0);l.forEach((x,j)=>x.o=j)});
+  const crossings=()=>{let c=0;for(let i=0;i<seg.length;i++)for(let j=i+1;j<seg.length;j++){const s=seg[i],t=seg[j];if(s.x.l===t.x.l&&(s.x.o-t.x.o)*(s.y.o-t.y.o)<0)c++}return c};
+  let best=layers.map(l=>[...l]),bc=crossings();
+  for(let it=0;it<12&&bc>0;it++){const down=it%2===0;
+   for(let k=1;k<nL;k++){const l=layers[down?k:nL-1-k],b=new Map(l.map(x=>{const nb=down?x.dn:x.up;return[x,nb.length?nb.reduce((a,y)=>a+y.o,0)/nb.length:x.o]}));
+    l.sort((a,c)=>b.get(a)-b.get(c)||a.o-c.o);l.forEach((x,j)=>x.o=j)}
+   const c=crossings();if(c<bc){bc=c;best=layers.map(l=>[...l])}}
+  best.forEach((l,k)=>{layers[k]=l;l.forEach((x,j)=>x.o=j)});
+  // positions across the flow
+  const gap=(a,b)=>a.d||b.d?DS:a.sc||b.sc?SEP+6:SEP;
+  layers.forEach(l=>{let c=0;l.forEach((x,j)=>{if(j)c+=gap(l[j-1],x);x.c=c+x.ec/2;c+=x.ec})});
+  const solve=(l,want)=>{if(!l.length)return;const off=[0];for(let j=1;j<l.length;j++)off[j]=off[j-1]+(l[j-1].ec+l[j].ec)/2+gap(l[j-1],l[j]);
+   const r=pav(l.map((x,j)=>want(x).v-off[j]),l.map(x=>want(x).w));l.forEach((x,j)=>x.c=r[j]+off[j])};
+  for(let it=0;it<14;it++){const down=it%2===0;
+   for(let k=0;k<nL;k++){const l=layers[down?k:nL-1-k];
+    solve(l,x=>{const nb=down?x.dn:x.up;return nb.length?{v:nb.reduce((a,y)=>a+y.c,0)/nb.length,w:x.d?2:1}:{v:x.c,w:.3}})}}
+  // positions along the flow
+  const ext2=layers.map(l=>Math.max(0,...l.map(x=>x.em))),start=[0];for(let k=1;k<nL;k++)start[k]=start[k-1]+ext2[k-1]+LG;
+  const cmin=Math.min(...layers.flat().map(x=>x.c-x.ec/2)),cmax=Math.max(...layers.flat().map(x=>x.c+x.ec/2)),mlen=start[nL-1]+ext2[nL-1];
+  const pm=sc===main?0:PAD,pc=sc===main?0:PAD,m0=pm+(sc!==main&&lab==='m0'?LAB:0),c0=pc+(sc!==main&&lab==='c0'?LAB:0);
+  const blk={sc,s:Math.min(...items.map(i=>i.s)),em:mlen+2*pm+(sc!==main&&lab[0]==='m'?LAB:0),ec:cmax-cmin+2*pc+(sc!==main&&lab==='c0'?LAB:0),kids:[],routes:[]};
+  for(const i of items)blk.kids.push({i,m:m0+start[i.l],c:c0+i.c-i.ec/2-cmin});
+  const at=z=>[{m:m0+start[z.l]-4,c:c0+z.c-cmin},{m:m0+start[z.l]+ext2[z.l]+4,c:c0+z.c-cmin}],kid=i=>blk.kids.find(k=>k.i===i),moved=(pts,k)=>(pts||[]).map(q=>({m:q.m+k.m,c:q.c+k.c}));
+  for(const p of P){const mid=(p.pts||[]).flatMap(at);
+   for(const x of p.es){const pts=p.rev?mid:[...(p.a.v?[]:moved((p.a.lanes.get(x)||{}).out,kid(p.a))),...mid,...(p.b.v?[]:moved((p.b.lanes.get(x)||{}).in,kid(p.b)))];if(pts.length)blk.routes.push({e:x.e,pts})}}
+  blk.lanes=new Map();for(const z of ext){const own=(lane.get(items.indexOf(z.it)+(z.out?'o':'i'))||[]).flatMap(at),L2=z.it.v?null:z.it.lanes.get(z.x),nest=L2?moved(z.out?L2.out:L2.in,kid(z.it)):[];
+   blk.lanes.set(z.x,z.out?{out:[...nest,...own]}:{in:[...own,...nest]})}
+  return blk}
+ for(const x of E)ECHILD.set(x.e,x.w);
+ const root=lay(main);if(!root)return;
+ const put=(b,m,c)=>{for(const k of b.kids){if(k.i.v){k.i.v.cm=m+k.m;k.i.v.cc=c+k.c}else put(k.i,m+k.m,c+k.c)}
+  for(const r of b.routes)ROUTES.set(r.e,r.pts.map(p=>({m:m+p.m,c:c+p.c})))};
+ put(root,0,0);
+ const xy=(m,c,w,h)=>ORIENT==='lr'?{x:m,y:c}:ORIENT==='rl'?{x:-m-w,y:c}:ORIENT==='tb'?{x:c,y:m}:{x:c,y:-m-h};
+ for(const v of vis){if(v.cm==null){v.x=0;v.y=0;continue}const p=xy(v.cm,v.cc,v.w,v.h);v.x=p.x;v.y=p.y;v.cm=v.cc=null}
+ for(const[e,pts]of ROUTES)ROUTES.set(e,pts.map(p=>xy(p.m,p.c,0,0)))}
 function layout(){
  const D=DIM();TREE=buildTree();const{kids,roots}=TREE;
  A.nodes.forEach(n=>{n.v=null;n.inPat=null});VIS=[];OPEN=[];
@@ -622,48 +928,61 @@ function layout(){
    for(const k of v.kids){if(k===heavy)continue;const b=spine(k,x+v.w+D.GAP,cy);cy=b+D.VG;bottom=Math.max(bottom,b)}
    return heavy?spine(heavy,x,Math.max(y+v.h+D.VG,cy)):bottom};
   let y=0;for(const r of rv)y=spine(r,0,y)+D.VG*3;return}
- let top=0;for(const r of rv){size(r);place(r,top);top+=r.sz+.4}}
-function geo(a,b){
+ layered()}
+function geo(a,b,pts,ca){
+ const X=MODE==='extended',V=X&&!HORIZ(),side=(v,p)=>V?{x:v.x+v.w/2,y:p.y>v.y+v.h/2?v.y+v.h:v.y}:{x:p.x>v.x+v.w/2?v.x+v.w:v.x,y:v.y+v.h/2};
+ if(pts&&pts.length){const ma={x:a.x+a.w/2,y:a.y+a.h/2},mb={x:b.x+b.w/2,y:b.y+b.h/2},f=pts[0],l=pts[pts.length-1],dd=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);if(dd(l,ma)+dd(f,mb)<dd(f,ma)+dd(l,mb))pts=[...pts].reverse();
+  const S=side(a,pts[0]),T=side(b,pts[pts.length-1]),all=[S,...pts,T];let d=`M${S.x},${S.y}`;
+  for(let i=1;i<all.length;i++){const p=all[i-1],q=all[i];if(V){const h=(q.y-p.y)/2;d+=` C${p.x},${p.y+h} ${q.x},${q.y-h} ${q.x},${q.y}`}else{const h=(q.x-p.x)/2;d+=` C${p.x+h},${p.y} ${q.x-h},${q.y} ${q.x},${q.y}`}}
+  const u=ca?all[1]:all[all.length-2],w=ca?S:T;return{d,x1:S.x,y1:S.y,x2:T.x,y2:T.y,bx:(u.x+w.x)/2,by:(u.y+w.y)/2}}
+ const bez=(x1,y1,c1x,c1y,c2x,c2y,x2,y2)=>{const t=ca?.36:.64,s=1-t,k0=s*s*s,k1=3*s*s*t,k2=3*s*t*t,k3=t*t*t;return{d:`M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`,x1,y1,x2,y2,bx:k0*x1+k1*c1x+k2*c2x+k3*x2,by:k0*y1+k1*c1y+k2*c2y+k3*y2}};
+ if(V&&!(a.y<b.y+b.h&&b.y<a.y+a.h)){const dn=b.y>a.y,x1=a.x+a.w/2,y1=dn?a.y+a.h:a.y,x2=b.x+b.w/2,y2=dn?b.y:b.y+b.h,d=(y2-y1)/2;return bez(x1,y1,x1,y1+d,x2,y2-d,x2,y2)}
+ if(V){const r=b.x>a.x,x1=r?a.x+a.w:a.x,y1=a.y+a.h/2,x2=r?b.x:b.x+b.w,y2=b.y+b.h/2,d=(x2-x1)/2;return bez(x1,y1,x1+d,y1,x2-d,y2,x2,y2)}
+ if(X&&a.x<b.x+b.w&&b.x<a.x+a.w){const dn=b.y>a.y,x1=a.x+a.w/2,y1=dn?a.y+a.h:a.y,x2=b.x+b.w/2,y2=dn?b.y:b.y+b.h,d=(y2-y1)/2;return bez(x1,y1,x1,y1+d,x2,y2-d,x2,y2)}
+ if(X){const r=b.x>a.x,x1=r?a.x+a.w:a.x,y1=a.y+a.h/2,x2=r?b.x:b.x+b.w,y2=b.y+b.h/2,d=(x2-x1)/2;return bez(x1,y1,x1+d,y1,x2-d,y2,x2,y2)}
  if(a.x<b.x+b.w&&b.x<a.x+a.w){const dn=b.y>a.y,x1=a.x+a.w/2,y1=dn?a.y+a.h:a.y,x2=b.x+b.w/2,y2=dn?b.y:b.y+b.h,d=(y2-y1)/2;
   return{d:`M${x1},${y1} C${x1},${y1+d} ${x2},${y2-d} ${x2},${y2}`,x1,y1,x2,y2}}
  const r=b.x>a.x,x1=r?a.x+a.w:a.x,y1=a.y+a.h/2,x2=r?b.x:b.x+b.w,y2=b.y+b.h/2,d=(x2-x1)/2;
  return{d:`M${x1},${y1} C${x1+d},${y1} ${x2-d},${y2} ${x2},${y2}`,x1,y1,x2,y2}}
-const EG=new Map();
+const EG=new Map(),SG=new Map(),SL=new Map();
+const within=(s,sc)=>{for(;s;s=s.parent)if(s===sc)return true;return false};
 const bbox=vs=>({x0:Math.min(...vs.map(v=>v.x)),y0:Math.min(...vs.map(v=>v.y)),x1:Math.max(...vs.map(v=>v.x+v.w)),y1:Math.max(...vs.map(v=>v.y+v.h))});
 function label(g,x,y,txt,fill,onClick){const gl=el('g',{class:'gl'+(onClick?' click':'')},g);el('rect',{x,y:y-7,width:txt.length*6.1+12,height:14,rx:3,fill},gl);el('text',{x:x+6,y:y+3.5},gl).textContent=txt;
  if(onClick){gl.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});gl.addEventListener('pointerdown',ev=>ev.stopPropagation())}return gl}
 let ERECS=[];
-function drawEdge(va,vb,J,optA,optB,onClick){const g=el('g',{class:'edge'},vp),r={g,va,vb,J,optA,optB};ERECS.push(r);paintEdge(r);
+function drawEdge(va,vb,J,optA,optB,onClick,route,ca){const g=el('g',{class:'edge'},vp),r={g,va,vb,J,optA,optB,route,ca};ERECS.push(r);paintEdge(r);
  g.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});return g}
-function paintEdge({g,va,vb,J,optA,optB}){g.innerHTML='';
- const C=MODE==='condensed',T=TYPES[J.type]||TYPES.INNER,col=`var(${T[1]})`,q=geo(va,vb);
+function paintEdge({g,va,vb,J,optA,optB,route,ca}){g.innerHTML='';
+ const still=v=>v.x===v.bx&&v.y===v.by,C=MODE==='condensed',T=TYPES[J.type]||TYPES.INNER,col=`var(${T[1]})`,q=geo(va,vb,route&&still(va)&&still(vb)?route:null,ca);
  el('path',{class:'vis',d:q.d,stroke:col,'stroke-dasharray':T[2]},g);
  if(optA)el('circle',{cx:q.x1,cy:q.y1,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
  if(optB)el('circle',{cx:q.x2,cy:q.y2,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
  el('path',{class:'hit',d:q.d},g);
- if(!C){const lab=(J.not?'NOT ':'')+T[3],w=lab.length*5.8+10,mx=(q.x1+q.x2)/2,my=(q.y1+q.y2)/2,b=el('g',{class:'badge'},g);
+ if(!C){const lab=(J.not?'NOT ':'')+T[3],w=lab.length*5.8+10,mx=q.bx!=null?q.bx:(q.x1+q.x2)/2,my=q.by!=null?q.by:(q.y1+q.y2)/2,b=el('g',{class:'badge'},g);
   el('rect',{x:mx-w/2,y:my-7,width:w,height:14,rx:3,stroke:col},b);el('text',{x:mx,y:my+3.2,'text-anchor':'middle',fill:col},b).textContent=lab}
  el('title',{},g).textContent=T[0]}
 function rerender(anchorKey){const a=!AUTO&&anchorKey&&VIS.find(v=>v.key===anchorKey),bx=a&&a.x*view.s+view.x,by=a&&a.y*view.s+view.y;render(false);
  if(a){const b=VIS.find(v=>v.key===anchorKey);if(b){view.x+=bx-(b.x*view.s+view.x);view.y+=by-(b.y*view.s+view.y);applyView()}}if(sel)select(sel,'keep')}
 function render(refit){
- const C=MODE==='condensed',D=DIM();layout();vp.innerHTML='';EG.clear();ERECS=[];
- VIS.forEach(v=>{v.bx=v.x;v.by=v.y;const o=OFF[MODE][v.key];if(o){v.x+=o.dx;v.y+=o.dy}});
+ const C=MODE==='condensed',D=DIM();layout();vp.innerHTML='';EG.clear();SG.clear();SL.clear();ERECS=[];
+ VIS.forEach(v=>{v.bx=v.x;v.by=v.y;const o=offs()[v.key];if(o){v.x+=o.dx;v.y+=o.dy}});
  svg.classList.toggle('cond',C);
  $('empty').style.display=A.nodes.length?'none':'grid';
  for(const sc of A.scopes){if(sc.kind==='main')continue;
-  const vs=[...sc.nodes.filter(n=>n.v).map(n=>n.v),...VIS.filter(v=>v.P&&v.P.all[0].scope===sc)];if(!vs.length)continue;
-  const b=bbox(vs),c=`var(${sc.kind==='sub'?'--sub':'--der'})`,g=el('g',{class:'grp'},vp);
-  const lab=sc.kind==='sub'?`${sc.pred.not?'NOT ':''}${sc.pred.kind} subquery`:sc.kind==='cte'?'CTE '+sc.name:sc.kind==='derived'?'derived table'+(sc.owner&&sc.owner.alias?' '+sc.owner.alias:''):(sc.kw?sc.kw.v:'')+' branch',pd=C?3:8;
-  el('rect',{x:b.x0-pd,y:b.y0-pd,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+2*pd,rx:C?6:10,stroke:c},g);
-  if(C)el('title',{},g).textContent=lab;else label(g,b.x0+2,b.y0-8,lab,c)}
+  const vs=C?[...sc.nodes.filter(n=>n.v).map(n=>n.v),...VIS.filter(v=>v.P&&v.P.all[0].scope===sc)]:A.nodes.filter(n=>n.v&&within(n.scope,sc)).map(n=>n.v);if(!vs.length)continue;
+  const nest=C?0:A.scopes.reduce((a,x)=>{let d=0;for(let t=x;t&&t!==sc;t=t.parent)d++;return x!==sc&&within(x,sc)&&x.nodes.some(n=>n.v)?Math.max(a,d):a},0);
+  const b=bbox(vs),c=`var(${sc.kind==='sub'?'--sub':'--der'})`,g=el('g',{class:'grp'},vp);SG.set(sc,g);
+  const lab=sc.kind==='sub'?`${sc.pred.not?'NOT ':''}${sc.pred.kind} subquery`:sc.kind==='cte'?'CTE '+sc.name:sc.kind==='derived'?'derived table'+(sc.owner&&sc.owner.alias?' '+sc.owner.alias:''):(sc.kw?sc.kw.v:'')+' branch',pd=C?3:8+nest*(ORIENT==='bt'||ORIENT==='tb'?8:8),pt=C?pd:pd+nest*10;
+  el('rect',{x:b.x0-pd,y:b.y0-pt,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+pd+pt,rx:C?6:10,stroke:c},g);
+  const pick=sc.kind==='cte'?()=>select({kind:'scope',sc},'graph'):null;
+  if(C){el('title',{},g).textContent=lab;if(pick)SL.set(sc,{x:b.x0+2,y:b.y0-10,lab,c,pick})}else label(g,b.x0-pd+10,b.y0-pt,lab,c,pick)}
  for(const o of OPEN){const vs=o.block.flatMap(v=>[v,...(function f(x){return x.kids.flatMap(k=>[k,...f(k)])})(v)]);const b=bbox(vs),g=el('g',{class:'grp'},vp);
   const pd=C?3:6,fold=()=>{EXP.delete(o.g.key);rerender(o.g.parent.v.key)};
   el('rect',{x:b.x0-pd,y:b.y0-pd,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+2*pd,rx:C?6:9,stroke:'var(--muted)'},g);
   if(C){const t=el('g',{class:'tog',transform:`translate(${b.x1+pd+9},${b.y0+8})`},g);el('circle',{r:7,stroke:'var(--muted)'},t);el('path',{d:'M-3.5,0H3.5',stroke:'var(--muted)'},t);
    el('title',{},t).textContent=`Fold the ${o.block.length} similar branches`;t.addEventListener('pointerdown',ev=>ev.stopPropagation());t.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)fold()})}
   else label(g,b.x0+2,b.y0-6,`${o.block.length} similar branches · fold ⊖`,'var(--muted)',fold)}
- for(const e of A.edges){if(!e.a.v||!e.b.v)continue;(EG.get(e.J)||EG.set(e.J,[]).get(e.J)).push(drawEdge(e.a.v,e.b.v,e.J,e.optA,e.optB,()=>select({kind:'join',J:e.J},'graph')))}
+ for(const e of A.edges){if(!e.a.v||!e.b.v)continue;(EG.get(e.J)||EG.set(e.J,[]).get(e.J)).push(drawEdge(e.a.v,e.b.v,e.J,e.optA,e.optB,()=>select({kind:'join',J:e.J},'graph'),C?null:ROUTES.get(e),!C&&ECHILD.get(e)===e.a.v))}
  for(const v of VIS){if(!v.P)continue;const P=v.P,e=edgeOf(P.parent,P.members[0]);if(!e||!P.parent.v)continue;const fwd=e.a===P.parent;
   P.eg=drawEdge(P.parent.v,v,e.J,fwd?e.optA:e.optB,fwd?e.optB:e.optA,()=>select({kind:'pat',P},'graph'))}
  for(const v of VIS){
@@ -679,16 +998,16 @@ function render(refit){
   g.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)select(v.P?{kind:'pat',P:v.P}:{kind:'node',n},'graph')});
   g.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.stopPropagation();const set=ev.shiftKey?(function f(x){return[x,...x.kids.flatMap(f)]})(v):[v];
    ndrag={x:ev.clientX,y:ev.clientY,moved:false,set,start:set.map(u=>({u,x:u.x,y:u.y}))};dragged=false});
-  if(v.hasKids||v.P){const open=!v.P&&!v.hidden,t=el('g',{class:'tog',transform:`translate(${v.w+(v.P?(C?13:16):(C?8:10))},${v.h/2})`},g),r=C?6:8,a=r/2;
+  if(v.hasKids||v.P){const open=!v.P&&!v.hidden,tp=C||ORIENT==='lr'?[v.w+(v.P?(C?13:16):(C?8:10)),v.h/2]:ORIENT==='rl'?[-10,v.h/2]:ORIENT==='tb'?[v.w/2,v.h+10]:[v.w/2,-10],t=el('g',{class:'tog',transform:`translate(${tp[0]},${tp[1]})`},g),r=C?6:8,a=r/2;
    el('circle',{r,stroke:c},t);el('path',{d:open?`M-${a},0H${a}`:`M-${a},0H${a}M0,-${a}V${a}`,stroke:c},t);
-   if(v.hidden){el('text',{x:r+4,y:4,fill:c},t).textContent='+'+v.hidden}
+   if(v.hidden){const lf=!C&&ORIENT==='rl';el('text',{x:lf?-(r+4):r+4,y:4,fill:c,'text-anchor':lf?'end':'start'},t).textContent='+'+v.hidden}
    el('title',{},t).textContent=v.P?'Expand these branches':open?'Collapse this branch':'Expand this branch';
    t.addEventListener('pointerdown',ev=>ev.stopPropagation());
    t.addEventListener('click',ev=>{ev.stopPropagation();if(v.P)EXP.add(v.key);else if(COLL.has(v.key))COLL.delete(v.key);else COLL.add(v.key);rerender(v.P?v.P.parent.v.key:v.key)})}}
  const c=A.cnt,tot=Object.values(c).reduce((a,b)=>a+b,0),hid=A.nodes.filter(n=>!n.v).length;
  $('stats').textContent=`${A.nodes.length} table source${A.nodes.length>1?'s':''} · ${tot} join${tot!==1?'s':''}${hid?` · ${hid} hidden`:''}`;
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===MODE));
- if(AUTO)fit();else if(refit)fit(true);else applyView();$('fit').setAttribute('aria-pressed',AUTO);$('rlay').disabled=!Object.keys(OFF[MODE]).length;if(typeof saveTabs==='function')saveTabs()}
+ if(AUTO)fit();else if(refit)fit(true);else applyView();$('fit').setAttribute('aria-pressed',AUTO);$('rlay').disabled=!Object.keys(offs()).length;document.querySelectorAll('[data-or]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.or===ORIENT));$('orient').hidden=C;if(typeof saveTabs==='function')saveTabs()}
 
 /* ---- pan & zoom ---- */
 function applyView(){vp.setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.s})`)}
@@ -705,11 +1024,12 @@ window.addEventListener('pointermove',ev=>{
   if(ndrag.moved){const S=new Set(ndrag.set);ndrag.start.forEach(o=>{o.u.x=o.x+sx/view.s;o.u.y=o.y+sy/view.s;o.u.g.setAttribute('transform',`translate(${o.u.x},${o.u.y})`)});ERECS.forEach(r=>{if(S.has(r.va)||S.has(r.vb))paintEdge(r)})}return}
  if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(!dragged&&Math.hypot(dx,dy)>4){dragged=true;gw.classList.add('drag');setAuto(false)}if(dragged){view.x=drag.vx+dx;view.y=drag.vy+dy;applyView()}});
 window.addEventListener('pointerup',()=>{
- if(ndrag){const d=ndrag;ndrag=null;if(d.moved){d.set.forEach(u=>{OFF[MODE][u.key]={dx:u.x-u.bx,dy:u.y-u.by}});saveOff();render(false);if(sel)select(sel,'keep')}}
+ if(ndrag){const d=ndrag;ndrag=null;if(d.moved){d.set.forEach(u=>{offs()[u.key]={dx:u.x-u.bx,dy:u.y-u.by}});saveOff();render(false);if(sel)select(sel,'keep')}}
  drag=null;gw.classList.remove('drag');setTimeout(()=>dragged=false,0)});
 svg.addEventListener('click',()=>{if(!dragged&&A)select(null)});
 $('fit').onclick=()=>{if(AUTO)setAuto(false);else setAuto(true)};$('zin').onclick=()=>{setAuto(false);zoomAt(1.25,gw.clientWidth/2,gw.clientHeight/2)};$('zout').onclick=()=>{setAuto(false);zoomAt(.8,gw.clientWidth/2,gw.clientHeight/2)};
-$('rlay').onclick=()=>{OFF[MODE]={};saveOff();if(A){render(true);if(sel)select(sel,'keep')}};
+$('rlay').onclick=()=>{OFF[LK()]={};saveOff();if(A){render(true);if(sel)select(sel,'keep')}};
+document.querySelectorAll('[data-or]').forEach(b=>b.onclick=()=>{if(ORIENT===b.dataset.or)return;ORIENT=b.dataset.or;try{localStorage.setItem('tsql-viz-orient',ORIENT)}catch(_){}if(A){render(true);if(sel)select(sel,'keep')}});
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(MODE===b.dataset.mode)return;MODE=b.dataset.mode;try{localStorage.setItem('tsql-viz-mode',MODE)}catch(_){}if(A){render(true);if(sel){select(sel,'keep');const v=sel.kind==='node'?sel.n.v:sel.kind==='pat'?sel.P.v:null;if(v)revealNode(v)}}});
 $('xall').onclick=()=>{if(!A)return;COLL.clear();for(let i=0;i<12;i++){layout();const ps=VIS.filter(v=>v.P);if(!ps.length)break;ps.forEach(v=>EXP.add(v.key))}render(true);if(sel)select(sel,'keep')};
 $('call').onclick=()=>{if(!A)return;EXP.clear();COLL.clear();layout();A.nodes.forEach(n=>{if(n.depth===1&&TREE.kids.get(n).length)COLL.add(nkey(n))});render(true);select(null)};
@@ -723,25 +1043,35 @@ function rangesOf(s){
  const pri=[],sec=[];
  if(s.kind==='node'){nodeRanges(s.n,pri,sec);A.edges.filter(e=>e.a===s.n||e.b===s.n).forEach(e=>{if(!e.J.virtual)sec.push([e.J.kw.s,e.J.kw.e])})}
  else if(s.kind==='pat'){const tmp=[];s.P.all.forEach(n=>nodeRanges(n,pri,tmp));A.edges.filter(e=>s.P.all.includes(e.b)||s.P.all.includes(e.a)).forEach(e=>{if(!e.J.virtual){sec.push([e.J.kw.s,e.J.kw.e]);if(e.J.on)sec.push([e.J.on.s,e.J.on.e])}})}
+ else if(s.kind==='scope'){const sc=s.sc;pri.push([sc.nameAt.s,sc.nameAt.e]);sec.push([sc.def.s,sc.def.e]);A.nodes.filter(n=>n.kind==='cte'&&n.cte===sc).forEach(n=>pri.push([n.s,n.e]))}
  else{const J=s.J;if(J.virtual)J.ranges.forEach(r=>pri.push(r));else{pri.push([J.kw.s,J.kw.e]);if(J.on)pri.push([J.on.s,J.on.e]);if(J.right.leaf)pri.push([J.right.leaf.s,J.right.leaf.e])}}
  return{pri,sec}}
 const vg=n=>n.v?n.v.g:n.inPat&&n.inPat.v?n.inPat.v.g:null;
 function select(s,origin){
  if(s&&s.kind==='node'&&!s.n.v&&origin!=='keep')ensureVisible(s.n);
  if(s&&s.kind==='join'&&origin!=='keep'){const e=A.edges.find(e=>e.J===s.J);if(e){ensureVisible(e.a);ensureVisible(e.b)}}
+ if(s&&s.kind==='scope'&&origin!=='keep')A.nodes.filter(n=>within(n.scope,s.sc)&&!n.v).forEach(ensureVisible);
  if(s&&s.kind==='pat'&&!VIS.some(v=>v.P===s.P))s=null;
+ vp.querySelectorAll('.ov').forEach(x=>x.remove());
  sel=s;svg.querySelectorAll('.sel,.nb').forEach(x=>x.classList.remove('sel','nb'));svg.classList.toggle('active',!!s);
  if(!s){PRI=[];SEC=[];paint();home();return}
  const r=rangesOf(s);PRI=r.pri;SEC=r.sec;paint();
  const add=(g,c)=>g&&g.classList.add(c);
- if(s.kind==='node'){add(vg(s.n),'sel');A.edges.filter(e=>e.a===s.n||e.b===s.n).forEach(e=>{(EG.get(e.J)||[]).forEach(g=>add(g,'nb'));add(vg(e.a),'nb');add(vg(e.b),'nb');if(e.a.inPat)add(e.a.inPat.eg,'nb');if(e.b.inPat)add(e.b.inPat.eg,'nb')});nodeInfo(s.n)}
+ if(s.kind==='node'){add(vg(s.n),'sel');A.edges.filter(e=>e.a===s.n||e.b===s.n).forEach(e=>{(EG.get(e.J)||[]).forEach(g=>add(g,'nb'));add(vg(e.a),'nb');add(vg(e.b),'nb');if(e.a.inPat)add(e.a.inPat.eg,'nb');if(e.b.inPat)add(e.b.inPat.eg,'nb')});if(s.n.kind==='cte'&&s.n.cte)add(SG.get(s.n.cte),'nb');nodeInfo(s.n)}
+ else if(s.kind==='scope'){const sc=s.sc;add(SG.get(sc),'sel');
+  A.scopes.forEach(x=>{if(x!==sc&&within(x,sc))add(SG.get(x),'nb')});
+  A.nodes.forEach(n=>{if(within(n.scope,sc)||(n.kind==='cte'&&n.cte===sc))add(vg(n),'nb')});
+  A.edges.forEach(e=>{if((within(e.a.scope,sc)&&within(e.b.scope,sc))||(e.J.type==='CTE'&&e.J.sub===sc))(EG.get(e.J)||[]).forEach(g=>add(g,'nb'))});
+  const L=SL.get(sc);if(L){const ov=el('g',{class:'grp sel ov'},vp);label(ov,L.x,L.y,L.lab,L.c,L.pick)}/* condensed view: the CTE label only while selected, above the tables */
+  scopeInfo(sc)}
  else if(s.kind==='pat'){add(s.P.v.g,'sel');add(s.P.eg,'sel');add(vg(s.P.parent),'nb');patInfo(s.P)}
  else{(EG.get(s.J)||[]).forEach(g=>add(g,'sel'));A.edges.filter(e=>e.J===s.J).forEach(e=>{add(vg(e.a),'nb');add(vg(e.b),'nb')});joinInfo(s.J)}
  if(origin==='graph'&&PRI.length)revealCode(Math.min(...PRI.map(p=>p[0])));
- if(origin!=='keep'){const n=s.kind==='node'?s.n:s.kind==='pat'?null:A.edges.find(e=>e.J===s.J)?.b;revealNode(s.kind==='pat'?s.P.v:n&&n.v,origin==='code')}}
+ if(origin!=='keep'){const n=s.kind==='node'?s.n:s.kind==='pat'?null:s.kind==='scope'?A.nodes.find(m=>within(m.scope,s.sc)&&m.v):A.edges.find(e=>e.J===s.J)?.b;revealNode(s.kind==='pat'?s.P.v:n&&n.v,origin==='code')}}
 function restoreSel(){
  if(sel&&sel.kind==='node'){const key=nkey(sel.n);const n=A.nodes.find(m=>nkey(m)===key);if(n){select({kind:'node',n},'keep');return}}
  if(sel&&sel.kind==='pat'){const v=VIS.find(v=>v.P&&v.key===sel.P.key);if(v){select({kind:'pat',P:v.P},'keep');return}}
+ if(sel&&sel.kind==='scope'){const l=sel.sc.name.toLowerCase(),sc=A.scopes.find(x=>x.kind==='cte'&&x.name.toLowerCase()===l);if(sc){select({kind:'scope',sc},'keep');return}}
  sel=null;svg.classList.remove('active');PRI=[];SEC=[];paint();home()}
 function patInfo(P){
  const outs=uniqArr(P.all.flatMap(n=>n.outs));
@@ -749,6 +1079,12 @@ function patInfo(P){
  <p>${P.members.length} branches with the same shape hang off ${nm(P.parent)} (same tables, same join types). The condensed view folds them into one box; all their code is highlighted.</p>
  <div class="k">Output columns</div><p>${outs.length?outs.map(o=>`<code>${esc(o)}</code>`).join(' '):'None'}</p>
  <div class="k">Branches</div><div class="chips"><button class="chip" data-exp="${esc(P.key)}"><b>⊕ Expand all ${P.members.length}</b></button>${P.members.map(n=>`<button class="chip" data-n="${n.id}">${esc(A.disp(n))}</button>`).join('')}</div>`}
+function scopeInfo(sc){
+ const ns=A.nodes.filter(n=>within(n.scope,sc)),refs=A.nodes.filter(n=>n.kind==='cte'&&n.cte===sc),chips=a=>a.map(n=>`<button class="chip" data-n="${n.id}">${esc(A.disp(n))}</button>`).join('')||'<span>None</span>';
+ info.innerHTML=`<h2>${tag('CTE','--der')} ${esc(sc.name)}</h2>
+ <p>Common table expression defined on ${lnBtn(sc.def.s)}, built from ${ns.length} table source${ns.length!==1?'s':''}. ${refs.length?`The query reads it ${refs.length} time${refs.length!==1?'s':''} (in yellow in the code).`:'Nothing in the query reads it.'}</p>
+ <div class="k">Built from</div><div class="chips">${chips(ns)}</div>
+ <div class="k">Read by</div><div class="chips">${chips(refs)}</div>`}
 const nm=n=>`<code>${esc(A.disp(n))}</code>`;
 const list=(a,m=4)=>a.slice(0,m).map(nm).join(', ')+(a.length>m?', …':'');
 const lnBtn=pos=>`<button class="ln" data-pos="${pos}">line ${lineAt(pos)}</button>`;
@@ -803,6 +1139,7 @@ src.addEventListener('click',()=>{
  if(!A||src.selectionStart!==src.selectionEnd)return;const p=src.selectionStart;let best=null,bs=1e12;
  const tryR=(s,e,v)=>{if(p>=s&&p<=e&&e-s<bs){bs=e-s;best=v}};
  for(const n of A.nodes){tryR(n.s,n.e,{kind:'node',n});n.refs.forEach(r=>tryR(r.s,r.e,{kind:'node',n}));n.items.forEach(it=>{if(it.nodes.length===1)tryR(it.s,it.e,{kind:'node',n})})}
+ for(const sc of A.scopes)if(sc.kind==='cte'&&sc.nameAt)tryR(sc.nameAt.s,sc.nameAt.e,{kind:'scope',sc});
  for(const J of A.all){if(!A.edges.some(e=>e.J===J))continue;if(J.virtual)J.ranges.forEach(r=>tryR(r[0],r[1],{kind:'join',J}));else{tryR(J.kw.s,J.kw.e,{kind:'join',J});if(J.on)tryR(J.on.s,J.on.e,{kind:'join',J})}}
  if(best)select(best,'code')});
 
@@ -813,7 +1150,6 @@ src.addEventListener('keydown',ev=>{if(ev.key==='Tab'){ev.preventDefault();docum
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&A)select(null)});
 const setText=t=>{pushUndo();src.value=t;const ct=curTab();if(ct){ct.last={t,s:0,e:0}}updUndo();src.scrollTop=0;src.scrollLeft=0;TOKS=tokenize(t);lastSig='';run()};
 $('fmt').onclick=()=>{const t=formatSQL(src.value);if(t.trim())setText(t)};
-$('smp').onclick=()=>setText(formatSQL(SAMPLE));
 $('clrq').onclick=()=>{setText('');src.focus()};
 
 /* ---- splitter ---- */
@@ -850,7 +1186,8 @@ function uniqName(base){const names=new Set(TABS.map(t=>t.name));if(!names.has(b
 function nextName(){let n=1;const names=new Set(TABS.map(t=>t.name));while(names.has('Query '+n))n++;return 'Query '+n}
 function drawTabs(){
  const L=$('tablist');L.innerHTML=TABS.map(t=>`<div class="tab${t.id===ACT?' act':''}" role="tab" aria-selected="${t.id===ACT}" tabindex="0" data-id="${t.id}" title="${esc(t.name)} — double-click to rename"><span class="tn">${esc(t.name)}</span>${t.id===ACT?'<button class="tb ren" title="Rename" aria-label="Rename">✎</button>':''}${TABS.length>1?'<button class="tb cls" title="Close" aria-label="Close tab">×</button>':''}</div>`).join('');
- const a=L.querySelector('.act');if(a)a.scrollIntoView({block:'nearest',inline:'nearest'})}
+ const a=L.querySelector('.act');if(a){/* scroll the tab strip only: scrollIntoView would also scroll a page that embeds this one in a frame */
+  const r=a.getBoundingClientRect(),q=L.getBoundingClientRect();if(r.left<q.left)L.scrollLeft-=q.left-r.left;else if(r.right>q.right)L.scrollLeft+=r.right-q.right}}
 function startRename(id){
  const el=$('tablist').querySelector(`[data-id="${id}"] .tn`);if(!el)return;const t=TABS.find(x=>x.id===id);
  const inp=document.createElement('input');inp.className='tnin';inp.value=t.name;inp.setAttribute('aria-label','Query name');el.replaceWith(inp);inp.focus();inp.select();
@@ -891,13 +1228,13 @@ function toast(msg,act,fn){const T=$('toast');T.innerHTML=`<span>${esc(msg)}</sp
 let DL=null;try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(_){}
 const modal=$('modal');
 function stateFor(scope){stashTab();const pick=scope==='all'?TABS:[curTab()];
- return{app:'tsql-join-visualizer',version:1,savedAt:new Date().toISOString(),mode:MODE,active:scope==='all'?TABS.findIndex(t=>t.id===ACT):0,
+ return{app:'tsql-join-visualizer',version:1,savedAt:new Date().toISOString(),dialect:DIALECT,mode:MODE,orient:ORIENT,active:scope==='all'?TABS.findIndex(t=>t.id===ACT):0,
   tabs:pick.map(t=>({name:t.name,query:t.text,collapsed:t.coll,expandedGroups:t.exp,positions:t.off}))}}
 const safeName=s=>s.replace(/[\\/:*?"<>|#&']+/g,' ').replace(/\s+/g,' ').trim()||'queries';
 function openSave(){const t=curTab();$('nall').textContent=TABS.length+' tab'+(TABS.length>1?'s':'');$('ncur').textContent=t.name;
  modal.querySelector('input[value=all]').checked=TABS.length>1;modal.querySelector('input[value=cur]').checked=TABS.length<=1;
  upName();$('dmsg').textContent='';modal.hidden=false;$('dsave').focus()}
-function upName(){const all=modal.querySelector('input[value=all]').checked;$('fname').value=safeName(all?'T-SQL queries':curTab().name)+'.json'}
+function upName(){const all=modal.querySelector('input[value=all]').checked;$('fname').value=safeName(all?'SQL queries':curTab().name)+'.json'}
 modal.querySelectorAll('input[name=scope]').forEach(r=>r.addEventListener('change',upName));
 const closeModal=()=>{modal.hidden=true};
 $('savef').onclick=openSave;$('dcancel').onclick=closeModal;
@@ -912,6 +1249,13 @@ $('dsave').onclick=async()=>{
  catch(_){$('dmsg').textContent='Saving isn\'t available here. Use “Copy JSON” instead.'}};
 $('dcopy').onclick=async()=>{const scope=modal.querySelector('input[name=scope]:checked').value;
  try{await navigator.clipboard.writeText(JSON.stringify(stateFor(scope),null,2));$('dmsg').textContent='Copied to the clipboard.'}catch(_){$('dmsg').textContent='The clipboard is blocked here.'}};
+/* tabs from a saved file (or the built-in samples); positions are copied so each tab owns its own */
+function tabsFromFile(o){const out=[];if(!o||!Array.isArray(o.tabs))return out;
+ for(const s of o.tabs){if(!s||typeof s.query!=='string')continue;
+  const p=s.positions&&typeof s.positions==='object'?JSON.parse(JSON.stringify(s.positions)):{};
+  const off={condensed:{},extended:{}};for(const k in p)if(p[k]&&typeof p[k]==='object'&&!Array.isArray(p[k]))off[k]=p[k];
+  out.push(newTab(uniqName(String(s.name||'Query').slice(0,60)),s.query,{coll:Array.isArray(s.collapsed)?s.collapsed.map(String):[],exp:Array.isArray(s.expandedGroups)?s.expandedGroups.map(String):[],off}))}
+ return out}
 $('openf').onclick=()=>$('fin').click();
 $('fin').addEventListener('change',async()=>{const f=$('fin').files[0];$('fin').value='';if(!f)return;
  let txt='';try{txt=await f.text()}catch(_){toast('Could not read '+f.name);return}
@@ -919,18 +1263,71 @@ $('fin').addEventListener('change',async()=>{const f=$('fin').files[0];$('fin').
  if(/\.json$/i.test(f.name)||txt.trim().startsWith('{')){
   let o=null;try{o=JSON.parse(txt)}catch(_){}
   if(!o||!Array.isArray(o.tabs)){toast('Not a file saved by this tool: '+f.name);return}
-  for(const s of o.tabs){if(!s||typeof s.query!=='string')continue;
-   const p=s.positions&&typeof s.positions==='object'?s.positions:{};
-   added.push(newTab(uniqName(String(s.name||'Query').slice(0,60)),s.query,{coll:Array.isArray(s.collapsed)?s.collapsed.map(String):[],exp:Array.isArray(s.expandedGroups)?s.expandedGroups.map(String):[],off:{condensed:p.condensed&&typeof p.condensed==='object'?p.condensed:{},extended:p.extended&&typeof p.extended==='object'?p.extended:{}}}))}
+  added=tabsFromFile(o);
+  if(typeof o.dialect==='string'&&o.dialect!==DIALECT){if(DIALECTS.some(d=>d.id===o.dialect&&d.ready))setDialect(o.dialect);else toast('Saved for '+dialectName(o.dialect)+', which is not available yet: read as '+dialectName(DIALECT))}
+  if(['rl','lr','tb','bt'].includes(o.orient)){ORIENT=o.orient;try{localStorage.setItem('tsql-viz-orient',ORIENT)}catch(_){}}
   if(o.mode==='condensed'||o.mode==='extended'){MODE=o.mode;try{localStorage.setItem('tsql-viz-mode',MODE)}catch(_){}}
  }else added.push(newTab(uniqName(f.name.replace(/\.[^.]+$/,'')||'Query'),txt));
  if(!added.length){toast('No query found in '+f.name);return}
  stashTab();TABS.push(...added);openTab(added[0].id);toast(`Opened ${added.length} quer${added.length>1?'ies':'y'} from ${f.name}`)});
 
+/* ---- samples menu: opens a built-in sample in a new tab, with the view saved with it ---- */
+{const b=$('smp'),m=$('smpm');
+ const close=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
+ const openSamples=list=>{const added=tabsFromFile({tabs:list});if(!added.length)return;
+  if((DEMO.mode==='condensed'||DEMO.mode==='extended')&&MODE!==DEMO.mode){MODE=DEMO.mode;try{localStorage.setItem('tsql-viz-mode',MODE)}catch(_){}}
+  stashTab();TABS.push(...added);openTab(added[0].id);if(added.length>1)toast(`Opened ${added.length} samples`)};
+ b.onclick=ev=>{ev.stopPropagation();if(!m.hidden){close();return}
+  m.innerHTML=DEMO.tabs.map((s,i)=>{let n='';try{n=analyse(s.query).nodes.length+' tables'}catch(_){}return `<button role="menuitem" data-i="${i}"><span>${esc(s.name)}</span><small>${n}</small></button>`}).join('')
+   +(DEMO.tabs.length>1?`<hr><button role="menuitem" data-i="all"><span>All samples</span><small>${DEMO.tabs.length} tabs</small></button>`:'');
+  m.hidden=false;b.setAttribute('aria-expanded','true');const f=m.querySelector('button');if(f)f.focus()};
+ m.addEventListener('click',ev=>{const it=ev.target.closest('button');if(!it)return;close();openSamples(it.dataset.i==='all'?DEMO.tabs:[DEMO.tabs[+it.dataset.i]])});
+ m.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();close();b.focus()}
+  else if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();const its=[...m.querySelectorAll('button')],i=its.indexOf(document.activeElement);its[(i+(ev.key==='ArrowDown'?1:-1)+its.length)%its.length].focus()}});
+ document.addEventListener('click',ev=>{if(!m.hidden&&!m.contains(ev.target))close()})}
+
+/* ---- SQL dialect ----
+   The parser reads T-SQL only for now. The other entries are the planned dialects (docs/dialects-plan.md):
+   they are listed so the switch is in place, and become selectable once their parser rules and tests exist. */
+const DIALECTS=[
+ {id:'tsql',name:'T-SQL',eng:'SQL Server · Azure SQL · Fabric · Synapse',ready:true},
+ {id:'postgres',name:'PostgreSQL',eng:'PostgreSQL · Redshift · Greenplum'},
+ {id:'oracle',name:'Oracle',eng:'Oracle Database'},
+ {id:'mysql',name:'MySQL / MariaDB',eng:'MySQL · MariaDB · Aurora'},
+ {id:'duckdb',name:'DuckDB',eng:'DuckDB · MotherDuck'},
+ {id:'snowflake',name:'Snowflake',eng:'Snowflake'},
+ {id:'databricks',name:'Databricks SQL',eng:'Databricks · Spark SQL'},
+ {id:'bigquery',name:'BigQuery',eng:'Google BigQuery'},
+ {id:'db2',name:'IBM Db2',eng:'Db2 LUW · Db2 for z/OS'},
+ {id:'hana',name:'SAP HANA',eng:'SAP HANA'},
+ {id:'teradata',name:'Teradata',eng:'Teradata Vantage'},
+ {id:'clickhouse',name:'ClickHouse',eng:'ClickHouse'}];
+let DIALECT='tsql';try{const d=localStorage.getItem('tsql-viz-dialect');if(DIALECTS.some(x=>x.id===d&&x.ready))DIALECT=d}catch(_){}
+const dialectName=id=>{const d=DIALECTS.find(x=>x.id===id);return d?d.name:String(id)};
+function drawDialects(){
+ $('dlist').innerHTML=DIALECTS.map(d=>`<button class="dl" role="radio" data-d="${d.id}" aria-checked="${d.id===DIALECT}"${d.ready?'':' disabled'}><b>${esc(d.name)}</b><small>${esc(d.eng)}</small><span class="st">${d.id===DIALECT?'Selected':d.ready?'Available':'Planned'}</span></button>`).join('');
+ $('dcur').textContent=dialectName(DIALECT)}
+function setDialect(id){if(id===DIALECT||!DIALECTS.some(d=>d.id===id&&d.ready))return;DIALECT=id;try{localStorage.setItem('tsql-viz-dialect',id)}catch(_){}drawDialects();lastSig='';run()}
+{const bar=$('dialects'),tog=$('dtog');
+ const show=on=>{bar.hidden=!on;tog.setAttribute('aria-expanded',on);try{localStorage.setItem('tsql-viz-dialectbar',on?'1':'0')}catch(_){}};
+ $('dlist').addEventListener('click',ev=>{const b=ev.target.closest('.dl');if(b)setDialect(b.dataset.d)});
+ tog.onclick=()=>show(bar.hidden);$('dhide').onclick=()=>{show(false);tog.focus()};
+ drawDialects();try{if(localStorage.getItem('tsql-viz-dialectbar')==='1')show(true)}catch(_){}}
+
+/* ---- full screen (standalone page only: a page that embeds this one puts its own button around the frame) ---- */
+{const fs=$('fs'),de=document.documentElement;let framed=true;try{framed=window.self!==window.top}catch(_){}
+ if(!framed&&document.fullscreenEnabled&&de.requestFullscreen){fs.hidden=false;
+  const upd=()=>{fs.textContent=document.fullscreenElement?'Exit full screen':'Full screen'};
+  fs.onclick=()=>{(document.fullscreenElement?document.exitFullscreen():de.requestFullscreen()).catch(()=>toast('Full screen is not available here'))};
+  document.addEventListener('fullscreenchange',upd);upd()}}
+
 {let st=null;try{st=JSON.parse(localStorage.getItem('tsql-viz-tabs')||'null')}catch(_){}
+ /* the single 'Sample' tab that earlier versions opened, never edited: show the built-in samples instead */
+ if(st&&Array.isArray(st.tabs)&&st.tabs.length===1&&st.tabs[0]&&st.tabs[0].name==='Sample'&&DEMO.tabs.length&&st.tabs[0].text===DEMO.tabs[0].query)st=null;
  if(st&&Array.isArray(st.tabs)&&st.tabs.length){TABS=st.tabs.map(s=>newTab(String(s.name||'Query'),String(s.text||''),{coll:s.coll||[],exp:s.exp||[],off:s.off&&s.off.condensed?s.off:{condensed:{},extended:{}}}));const i=st.tabs.findIndex(s=>s.id===st.active);openTab(TABS[Math.max(0,i)].id)}
  else{let q=null,o=null;try{q=localStorage.getItem('tsql-viz-query');o=JSON.parse(localStorage.getItem('tsql-viz-off')||'null')}catch(_){}
-  const t=newTab(q&&q.trim()?'Query 1':'Sample',q&&q.trim()?q:formatSQL(SAMPLE),{off:o&&o.condensed?o:{condensed:{},extended:{}}});TABS=[t];openTab(t.id)}}
+  if(q&&q.trim()){const t=newTab('Query 1',q,{off:o&&o.condensed?o:{condensed:{},extended:{}}});TABS=[t];openTab(t.id)}
+  else{TABS=tabsFromFile(DEMO);if(!TABS.length)TABS=[newTab('Query 1','')];openTab(TABS[Math.min(Math.max(0,DEMO.active|0),TABS.length-1)].id)}}}
 window.addEventListener('pagehide',()=>{stashTab();try{localStorage.setItem('tsql-viz-tabs',JSON.stringify({active:ACT,tabs:TABS.map(t=>({id:t.id,name:t.name,text:t.text,coll:t.coll,exp:t.exp,off:t.off}))}))}catch(_){}});
 }
 </script>

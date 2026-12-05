@@ -1,0 +1,62 @@
+<!DOCTYPE html><html><body><script>
+// Turns the screencast frames (JPEG + time) into a constant-rate H.264 MP4: WebCodecs encodes, a small muxer writes the boxes.
+const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const u16 = (n) => [(n >>> 8) & 255, n & 255];
+const str = (s) => [...s].map((c) => c.charCodeAt(0));
+function cat(parts) { let n = 0; for (const p of parts) n += p.length; const o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; }
+const bytes = (a) => (a instanceof Uint8Array ? a : new Uint8Array(a));
+function box(type, ...body) { const b = cat(body.map(bytes)); return cat([new Uint8Array([...u32(b.length + 8), ...str(type)]), b]); }
+const full = (type, v, flags, ...body) => box(type, [v, ...u32(flags).slice(1)], ...body);
+const MATRIX = [...u32(0x10000), ...u32(0), ...u32(0), ...u32(0), ...u32(0x10000), ...u32(0), ...u32(0), ...u32(0), ...u32(0x40000000)];
+
+function mp4({ w, h, timescale, delta, samples, avcC }, dataOffset) {
+  const n = samples.length, dur = n * delta, durMs = Math.round(dur / timescale * 1000);
+  const stsd = full('stsd', 0, 0, u32(1), box('avc1', [0, 0, 0, 0, 0, 0, ...u16(1), ...u16(0), ...u16(0), ...u32(0), ...u32(0), ...u32(0), ...u16(w), ...u16(h),
+    ...u32(0x480000), ...u32(0x480000), ...u32(0), ...u16(1), ...new Array(32).fill(0), ...u16(0x18), ...u16(0xffff)], box('avcC', avcC)));
+  const stts = full('stts', 0, 0, u32(1), u32(n), u32(delta));
+  const keys = samples.map((s, i) => (s.key ? i + 1 : 0)).filter(Boolean);
+  const stss = full('stss', 0, 0, u32(keys.length), ...keys.map(u32));
+  const stsc = full('stsc', 0, 0, u32(1), u32(1), u32(n), u32(1));
+  const stsz = full('stsz', 0, 0, u32(0), u32(n), ...samples.map((s) => u32(s.data.length)));
+  const stco = full('stco', 0, 0, u32(1), u32(dataOffset));
+  const stbl = box('stbl', stsd, stts, stss, stsc, stsz, stco);
+  const minf = box('minf', full('vmhd', 0, 1, [0, 0, 0, 0, 0, 0, 0, 0]), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl);
+  const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(timescale), u32(dur), u16(0x55c4), u16(0)),
+    full('hdlr', 0, 0, u32(0), str('vide'), new Array(12).fill(0), str('VideoHandler'), [0]), minf);
+  const tkhd = full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(durMs), new Array(8).fill(0), u16(0), u16(0), u16(0), u16(0), MATRIX, u32(w << 16), u32(h << 16));
+  const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(durMs), u32(0x10000), u16(0x100), new Array(10).fill(0), MATRIX, new Array(24).fill(0), u32(2));
+  return box('moov', mvhd, box('trak', tkhd, mdia));
+}
+
+async function encode(times, w, h, fps, name, base) {
+  const load = (i) => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error('frame ' + i)); im.src = base + String(i).padStart(5, '0') + '.jpg'; });
+  const samples = []; let avcC = null, err = null;
+  const enc = new VideoEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); samples.push({ data: d, key: c.type === 'key' });
+    if (m && m.decoderConfig && m.decoderConfig.description) avcC = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer : m.decoderConfig.description); }, error: (e) => { err = e; } });
+  enc.configure({ codec: 'avc1.640028', width: w, height: h, bitrate: 10e6, framerate: fps, hardwareAcceleration: 'prefer-software', avc: { format: 'avc' } });
+  const cv = new OffscreenCanvas(w, h), g = cv.getContext('2d');
+  const end = times[times.length - 1] + 1.0, total = Math.ceil(end * fps);
+  let src = -1;
+  for (let k = 0; k < total; k++) {
+    const t = k / fps; let j = src < 0 ? 0 : src;
+    while (j + 1 < times.length && times[j + 1] <= t) j++;
+    if (j !== src) { src = j; g.drawImage(await load(j), 0, 0, w, h); }
+    const f = new VideoFrame(cv, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) });
+    enc.encode(f, { keyFrame: k % (fps * 2) === 0 }); f.close();
+    while (enc.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 2));
+    if (err) throw err;
+    window.__p = k + '/' + total;
+  }
+  await enc.flush(); enc.close();
+  const timescale = fps * 1000, delta = 1000;
+  const ftyp = box('ftyp', str('isom'), u32(512), str('isom'), str('iso2'), str('avc1'), str('mp41'));
+  const total2 = samples.reduce((s, x) => s + x.data.length, 0);
+  const moov0 = mp4({ w, h, timescale, delta, samples, avcC }, 0);
+  const off = ftyp.length + moov0.length + 8;
+  const moov = mp4({ w, h, timescale, delta, samples, avcC }, off);
+  const mdatHead = new Uint8Array([...u32(total2 + 8), ...str('mdat')]);
+  const blob = new Blob([ftyp, moov, mdatHead, ...samples.map((s) => s.data)], { type: 'video/mp4' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.mp4'; document.body.appendChild(a); a.click();
+  return { frames: samples.length, keys: samples.filter((s) => s.key).length, size: blob.size, seconds: +(total / fps).toFixed(2) };
+}
+</script></body></html>

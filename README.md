@@ -9,6 +9,7 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 ## Features
 
 - **Dialects** — the *Dialect* chip in the header opens a panel of SQL dialects that can be hidden again. Five are read: T-SQL (SQL Server, Azure SQL, Fabric, Synapse; the default), PostgreSQL (also Redshift, Greenplum), Oracle, MySQL / MariaDB and DuckDB. Snowflake, Databricks SQL, BigQuery, Db2, SAP HANA, Teradata and ClickHouse are listed as planned. Each tab keeps its own dialect (saved with it); a new tab takes the last one chosen. When a query can't be read and shows clear signs of another dialect that does read it (backticks, `(+)`, `::`, `LIMIT`, `QUALIFY`…), the page offers to switch; it never switches by itself. See [docs/dialects-plan.md](docs/dialects-plan.md).
+- **Help** — the *Help* button (or <kbd>F1</kbd>) shows what the tool does, the demo video (fetched only then), the version, the author and links to LinkedIn, the source code and the issues.
 - **Full screen** — a *Full screen* button in the header when the page is opened on its own (a page that embeds it in a frame offers its own button).
 - **Live graph** — edit or paste a query and the graph is rebuilt as you type (250 ms debounce). If the query can't be read yet, the last good graph is kept and the error is underlined in the code.
 - **Two-way linking** — click a table or a join to highlight its code (declaration, ON clause, selected columns); click in the code to find the matching table or join in the graph.
@@ -105,7 +106,13 @@ node Demo/video/record.mjs    # drives the page headless with real mouse events,
 node Demo/video/encode.mjs    # WebCodecs H.264 in the browser → Demo/video/out/sql-visualizer-demo.mp4
 ```
 
-The captions, the steps and their timing are in `record.mjs`. `Demo/video/out` is not tracked by git.
+The captions, the steps and their timing are in `record.mjs`. Frames are taken as PNG: the JPEG screencast of Chromium is narrower than the page. `Demo/video/out` is not tracked by git.
+
+The *Help* dialog plays `Demo/video/sql-visualizer-demo.mp4`, tracked in the repository and served by GitHub Pages next to the page. After recording again, copy `Demo/video/out/sql-visualizer-demo.mp4` over it, and update the length written in the dialog.
+
+## Version
+
+`APP_VERSION` in `index.html` is shown in the *Help* dialog. Raise it with each change that reaches `main`.
 
 ## Repository layout
 
@@ -114,7 +121,7 @@ index.html                 the application (HTML + CSS + JS, no dependencies)
 docs/dialects-plan.md      plan and status of the SQL dialects
 Demo/samples/<dialect>.json  the built-in samples, saved with Save…; index.html embeds a copy of each
 Demo/embed-samples.mjs     copies the sample files into index.html
-Demo/video/                scripts that record and encode the demo video
+Demo/video/                scripts that record and encode the demo video, and the video the Help dialog plays
 tests/parser.test.mjs      parser / analyser / formatter tests, T-SQL (node:test)
 tests/samples.test.mjs     the built-in samples, in every dialect
 tests/dialects/            one test file per other dialect, and the TPC-H corpus

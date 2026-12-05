@@ -58,7 +58,7 @@ b.on((m) => {
   const { data, metadata, sessionId } = m.params;
   if (t0 === null) t0 = metadata.timestamp;
   const n = frames.length;
-  writeFileSync(`${FR}/${String(n).padStart(5, '0')}.jpg`, Buffer.from(data, 'base64'));
+  writeFileSync(`${FR}/${String(n).padStart(5, '0')}.png`, Buffer.from(data, 'base64'));
   frames.push(+(metadata.timestamp - t0).toFixed(4));
   b.send('Page.screencastFrameAck', { sessionId });
 });
@@ -99,7 +99,7 @@ async function wheelCodeTo(text, k = 0) {
 const cap = (t) => b.js(`__cap(${JSON.stringify(t)});1`);
 const at = (expr) => b.js(expr);
 
-await b.send('Page.startScreencast', { format: 'jpeg', quality: 92, everyNthFrame: 1 });
+await b.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
 await sleep(300);
 
 /* ---- title ---- */

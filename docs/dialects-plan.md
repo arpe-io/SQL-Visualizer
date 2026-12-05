@@ -1,8 +1,8 @@
 # Plan: several SQL dialects (T-SQL by default)
 
-Status on 2026-12-04: the **switch is in place, but only T-SQL is read**. The page shows a *Dialect* chip in the header. It opens a dialect panel that can be hidden again, with a card per dialect. T-SQL is selected by default. The other cards are marked *Planned* and can't be selected yet. The choice is saved in local storage (`tsql-viz-dialect`), and so is whether the panel is open (`tsql-viz-dialectbar`). Saved `.json` files carry a `dialect` field.
+Status on 2026-12-05: **T-SQL, PostgreSQL, Oracle, MySQL / MariaDB and DuckDB are read** (steps 0 to 3, DuckDB from step 4, and most of step 6 below). The *Dialect* chip in the header opens a panel that can be hidden again, with a card per dialect; the other seven cards are still *Planned*. The dialect belongs to the tab: choosing one reads the current tab with it and makes it the default for new tabs (`tsql-viz-dialect` in local storage); whether the panel is open is kept too (`tsql-viz-dialectbar`). Saved `.json` files carry `tabs[i].dialect`, and a top-level `dialect` (the current tab's) for files with no per-tab value; files without either are read as T-SQL.
 
-This document is the plan for making the other cards work.
+This document is the plan for all the cards, and records what was done.
 
 ## 1. What changes from one dialect to another
 
@@ -26,7 +26,7 @@ Only the parts that affect the **join graph** matter here. A query that runs but
 
 ## 2. Code changes
 
-### 2.1 A dialect profile, inside the pure parser block
+### 2.1 A dialect profile, inside the pure parser block (done)
 
 Move the `DIALECTS` list from the UI part of `index.html` into the `/*PARSER-START*/ … /*PARSER-END*/` block, so the tests can load it. Give each entry a profile:
 
@@ -53,7 +53,9 @@ Then thread it through the pure functions, with T-SQL as the default so nothing 
 
 The UI passes the current dialect. `setDialect()` already re-runs the parse and redraws.
 
-### 2.2 New things to draw
+As built: profiles are made by `dialect({...})` in the parser block, with feature flags (`using`, `lateral`, `outerPlus`, `fromFirst`…) rather than the nested objects sketched above; `dialectOf(id)` returns the profile, or T-SQL for an id that isn't ready. The four new dialects share `STD` (keywords, reserved words, clause words) and add their own. The join keyword sequences are read by one function, `joinSeq`, used by both the parser and the formatter.
+
+### 2.2 New things to draw (done for the five dialects, except where noted)
 
 | Construct | Drawn as |
 | --- | --- |
@@ -63,30 +65,34 @@ The UI passes the current dialect. `setDialect()` already re-runs the parse and 
 | `SEMI` / `ANTI JOIN` | the `EXISTS` / `NOT EXISTS` style (subquery colour), since the table only filters |
 | `ASOF JOIN` | an `ASOF` badge, with the inequality highlighted |
 | Oracle `(+)` | rewritten as a LEFT / RIGHT join on the comma edge; insight suggesting the ANSI form |
-| `UNNEST`, `FLATTEN`, `ARRAY JOIN`, `LATERAL VIEW` | a derived node (CTE / derived colour) named after the column it expands |
-| `QUALIFY`, `ROWNUM` | no edge; counted with `WHERE` when looking for outer joins that turn into inner joins |
+| `UNNEST`, `FLATTEN`, `ARRAY JOIN`, `LATERAL VIEW` | a derived node (CTE / derived colour) named after the column it expands. **As built** for `unnest` (PostgreSQL, DuckDB) and `JSON_TABLE` (MySQL): a function node joined by a `LATERAL` link to the table it reads; the other three wait for their dialects |
+| `QUALIFY`, `ROWNUM` | no edge; counted with `WHERE` when looking for outer joins that turn into inner joins. **Not done**: both are read, but `QUALIFY` is not checked for that insight |
+| `USING (a, b)` (as built) | the left table holding the columns is not written: the one named after them (`customers` for `customer_id`), else one whose column of that name is written elsewhere (`o.customer_id`), else the first table. The join's panel says it is a guess |
+| MySQL `JOIN` without `ON` (as built) | a CROSS join, read left to right as MySQL does: `a JOIN b JOIN c ON …` is `(a JOIN b) JOIN c ON …` unless both ON clauses are written |
 
-### 2.3 Tabs and files
+### 2.3 Tabs and files (done, except the samples)
 
 - Dialect **per tab**, with the global choice as the default for new tabs: a script file is usually written for one engine, and two tabs can hold queries for two engines. Saved files get `tabs[i].dialect`, and the top-level `dialect` stays as the default for files with no per-tab value.
 - A file saved for a dialect that isn't ready yet opens as T-SQL, with a toast (already done).
-- `Sample` loads a sample written for the selected dialect.
+- `Sample` loads a sample written for the selected dialect. **Not done**: the samples are T-SQL and open as T-SQL tabs, whatever the dialect chosen.
 
-### 2.4 Help when the dialect is wrong
+### 2.4 Help when the dialect is wrong (done)
 
 When the parse fails, look for clear signs of another dialect (backticks, `LIMIT`, `::`, `$$`, `(+)`, `QUALIFY`) and say so in the error box, with a button that switches: "This looks like PostgreSQL. Read it as PostgreSQL?". No silent auto-detection: the same text can be valid in two dialects and draw differently.
+
+As built: the signs (`SIGNS` in `index.html`) are tried in order and a dialect is offered only if the query then reads in it. The offer is in the error box and, once per tab, in a toast, since the details panel may be closed.
 
 ## 3. Order of work
 
 | Step | Content | Size | Why this order |
 | --- | --- | --- | --- |
-| 0 | Refactor: profiles, `D` passed through, T-SQL profile. No change in behaviour; the current tests must still pass unchanged | M | Everything else relies on it |
-| 1 | **PostgreSQL** (and Redshift / Greenplum, which share its syntax) | M | `USING`, `LATERAL`, `LIMIT`, `::` and dollar quoting cover most of the other dialects too |
-| 2 | **Oracle** | M | `(+)` joins and old Oracle code are where a join graph helps most; a common migration source |
-| 3 | **MySQL / MariaDB** | S | Mostly tokenizer: backticks, `#`, `"` strings, `LIMIT a, b`, index hints |
-| 4 | **DuckDB**, **Snowflake**, **Databricks SQL**, **BigQuery** | M | Mostly PostgreSQL rules plus `QUALIFY`, `SEMI` / `ANTI` / `ASOF`, arrays, time travel |
+| 0 ✅ | Refactor: profiles, `D` passed through, T-SQL profile. No change in behaviour; the current tests must still pass unchanged | M | Everything else relies on it |
+| 1 ✅ | **PostgreSQL** (and Redshift / Greenplum, which share its syntax) | M | `USING`, `LATERAL`, `LIMIT`, `::` and dollar quoting cover most of the other dialects too |
+| 2 ✅ | **Oracle** | M | `(+)` joins and old Oracle code are where a join graph helps most; a common migration source |
+| 3 ✅ | **MySQL / MariaDB** | S | Mostly tokenizer: backticks, `#`, `"` strings, `LIMIT a, b`, index hints |
+| 4 (DuckDB ✅) | **DuckDB**, **Snowflake**, **Databricks SQL**, **BigQuery** | M | Mostly PostgreSQL rules plus `QUALIFY`, `SEMI` / `ANTI` / `ASOF`, arrays, time travel |
 | 5 | **IBM Db2**, **SAP HANA**, **Teradata**, **ClickHouse** | M | Fewer users; Teradata (`SEL`, `SAMPLE`, `QUALIFY`) and ClickHouse (`ARRAY JOIN`, `ANY` / `GLOBAL`) need their own rules |
-| 6 | Per-tab dialect, dialect samples, the "looks like …" hint | S | Worth it once at least two dialects work |
+| 6 (✅ but samples) | Per-tab dialect, dialect samples, the "looks like …" hint | S | Worth it once at least two dialects work |
 
 A card switches from *Planned* to *Available* (`ready: true`) only when its step is done.
 
@@ -99,6 +105,8 @@ A card switches from *Planned* to *Available* (`ready: true`) only when its step
   - the tables, joins and join types found match the expected list written next to it;
   - `formatSQL` keeps every token (the existing check) and running it twice gives the same text.
 - T-SQL tests run against the T-SQL profile and stay unchanged: they guard against regressions from the refactor.
+
+As built: `tests/dialects/helpers.mjs` loads the parser block; `tests/dialects/tpch.mjs` holds the 22 TPC-H queries once, in ANSI SQL, and adapts them to each dialect (row limit, intervals, `SUBSTR`, aliases without `AS` for Oracle). TPC-H writes its columns without table names, so for those queries the tests check that the text is read in full, the tables found and their number, and Format, not the links. TPC-DS is not in the corpus yet. The refactor was also checked by comparing, before and after, the tokens, tables, joins and insights the T-SQL parser gives for the samples and the test queries: they are the same. The formatter changed on purpose in two places: joins with no condition (`CROSS JOIN`, `APPLY`) no longer indent the joins after them, and `TOP n WITH TIES` stays on one line.
 
 ## 5. Open questions
 

@@ -127,3 +127,17 @@ test('every reference to a CTE is linked to it', () => {
   assert.equal(refs.length, 3);
   for (const n of refs) assert.ok(A.edges.some((e) => e.J.type === 'CTE' && e.a === n), `no CTE link from ${A.disp(n)}`);
 });
+
+test('PIVOT after a derived table', () => {
+  const A = analyse(`SELECT p.* FROM (SELECT o.year, o.region, o.amount FROM Orders o) AS src
+    PIVOT (SUM(amount) FOR region IN ([North], [South])) AS p`);
+  assert.equal(A.notes.length, 0);
+  assert.deepEqual(edges(A), ['src-DERIVED-o']);
+  assert.equal(A.ins.length, 0, 'p, the alias after PIVOT, names the derived table');
+});
+
+test('joins without a condition do not indent the joins after them', () => {
+  const f = formatSQL('SELECT a.x FROM A a CROSS JOIN B b CROSS APPLY dbo.f(b.id) f INNER JOIN C c ON c.id = b.id');
+  assert.match(f, /\nCROSS APPLY dbo\.f\(b\.id\) f\nINNER JOIN C c\n    ON c\.id = b\.id\n/);
+  assert.match(formatSQL('SELECT TOP 5 WITH TIES a.x FROM A a ORDER BY a.x'), /TOP 5 WITH TIES a\.x\nFROM/);
+});

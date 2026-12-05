@@ -8,7 +8,7 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 
 ## Features
 
-- **Dialect switch** — the *Dialect* chip in the header opens a panel of SQL dialects that can be hidden again. T-SQL (SQL Server, Azure SQL, Fabric, Synapse) is the default and, for now, the only dialect read; PostgreSQL, Oracle, MySQL / MariaDB, DuckDB, Snowflake, Databricks SQL, BigQuery, Db2, SAP HANA, Teradata and ClickHouse are listed as planned. See [docs/dialects-plan.md](docs/dialects-plan.md).
+- **Dialects** — the *Dialect* chip in the header opens a panel of SQL dialects that can be hidden again. Five are read: T-SQL (SQL Server, Azure SQL, Fabric, Synapse; the default), PostgreSQL (also Redshift, Greenplum), Oracle, MySQL / MariaDB and DuckDB. Snowflake, Databricks SQL, BigQuery, Db2, SAP HANA, Teradata and ClickHouse are listed as planned. Each tab keeps its own dialect (saved with it); a new tab takes the last one chosen. When a query can't be read and shows clear signs of another dialect that does read it (backticks, `(+)`, `::`, `LIMIT`, `QUALIFY`…), the page offers to switch; it never switches by itself. See [docs/dialects-plan.md](docs/dialects-plan.md).
 - **Full screen** — a *Full screen* button in the header when the page is opened on its own (a page that embeds it in a frame offers its own button).
 - **Live graph** — edit or paste a query and the graph is rebuilt as you type (250 ms debounce). If the query can't be read yet, the last good graph is kept and the error is underlined in the code.
 - **Two-way linking** — click a table or a join to highlight its code (declaration, ON clause, selected columns); click in the code to find the matching table or join in the graph.
@@ -27,11 +27,24 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 - **Formatter** — re-indents the query, including nested joins with deferred `ON` clauses; it never changes a token.
 - **Insights** — nested joins, `RIGHT JOIN`s, tables joined only to filter (duplicate risk), repeated key/value joins (pivot candidates), `WHERE` filters that turn an outer join into an inner join, Cartesian products, unknown aliases.
 
-## What the parser understands (T-SQL)
+## What the parser understands
+
+### T-SQL
 
 `INNER` / `LEFT` / `RIGHT` / `FULL [OUTER] JOIN`, join hints (`LOOP`, `HASH`, `MERGE`, `REMOTE`), nested joins whose `ON` clause comes after the nested block, `CROSS JOIN`, `CROSS` / `OUTER APPLY`, old-style comma joins (linked through `WHERE`), `IN` / `EXISTS` / `ANY` / `ALL` / scalar subqueries, derived tables, `VALUES` lists, CTEs (`WITH`), `UNION` / `EXCEPT` / `INTERSECT` branches, table hints (`WITH (NOLOCK)`, `(NOLOCK)`), `TABLESAMPLE`, `FOR SYSTEM_TIME`, `PIVOT` / `UNPIVOT`, `TOP`, bracketed and quoted identifiers, `N'…'` strings and comments.
 
-Limitation: only the first `SELECT` statement of the text is drawn; anything before it (for example `CREATE VIEW … AS`) is skipped.
+### PostgreSQL, Oracle, MySQL / MariaDB, DuckDB
+
+All four: `USING (…)` (the left table holding the columns is not written: the one named after them, `customers` for `customer_id`, else one whose column of that name is written elsewhere, else the first table), `NATURAL JOIN` (with an insight: the keys are implicit), `LATERAL` subqueries and functions (drawn like `APPLY`; a function in `FROM` that reads a table on its left, such as `unnest(t.tags)`, is LATERAL too), `WITH RECURSIVE`, `FETCH FIRST`, `FOR UPDATE`, and their own reserved words, so that `LIMIT` is not taken for an alias.
+
+- **PostgreSQL**: `LIMIT` / `OFFSET`, `::` casts, JSON and array operators (`->>`, `#>`, `@>`…), `$1` parameters, `$$…$$` and `$tag$…$tag$` strings, `E'…'` strings, `DISTINCT ON`, `FROM ONLY`, `WITH ORDINALITY`, `TABLESAMPLE`, column aliases `AS t(a, b)`, `AS [NOT] MATERIALIZED`, `WINDOW`.
+- **Oracle**: outer joins written with `(+)` in `WHERE` (drawn as outer joins, the `(+)` side optional, with an insight suggesting the ANSI form), `START WITH` / `CONNECT BY` / `ORDER SIBLINGS BY`, `MINUS`, `CROSS` / `OUTER APPLY`, `q'[…]'` strings, `:name` binds, `table@dblink`, `AS OF` / `VERSIONS BETWEEN` flashback, `SAMPLE`, `PARTITION (…)`, `PIVOT` / `UNPIVOT`, `ROWNUM`.
+- **MySQL / MariaDB**: `` `name` `` identifiers, `"…"` strings and backslash escapes, `#` comments (`--` only followed by a space), `LIMIT offset, count`, `STRAIGHT_JOIN`, `JOIN` / `INNER JOIN` / `CROSS JOIN` with or without `ON` (read left to right, as MySQL does), `USE` / `FORCE` / `IGNORE INDEX`, `PARTITION (…)`, `JSON_TABLE`, `@variables`, `SQL_CALC_FOUND_ROWS` and the other `SELECT` modifiers, `WITH ROLLUP`, `LOCK IN SHARE MODE`.
+- **DuckDB**: `FROM` first (`FROM t SELECT …`, or `FROM t` alone), files read by name (`FROM 'sales.parquet'`), `ASOF [LEFT] JOIN`, `SEMI` / `ANTI JOIN` (drawn in the subquery style: the table only filters), `POSITIONAL JOIN`, `QUALIFY`, `USING SAMPLE`, `UNION [ALL] BY NAME`, `* EXCLUDE (…)`, lists, structs, `$1` parameters.
+
+### Limitations
+
+Only the first `SELECT` statement of the text is drawn; anything before it (for example `CREATE VIEW … AS`) is skipped. There is no schema: a column written without its table (`WHERE a_id = id`) is linked to a table only when the query reads a single one.
 
 ## Usage
 
@@ -42,10 +55,10 @@ Open the [online version](https://arpe-io.github.io/SQL-Visualizer/), or open `i
 The page is deliberately one self-contained file. The parser, analyser and formatter are pure functions (no DOM access) located between the `/*PARSER-START*/` and `/*PARSER-END*/` markers in `index.html`; the tests extract that block and run it under Node.js.
 
 ```sh
-node --test tests/parser.test.mjs
+node --test
 ```
 
-Requires Node.js 18 or later; no dependencies to install.
+Requires Node.js 18 or later; no dependencies to install. `tests/parser.test.mjs` covers T-SQL and the formatter; `tests/dialects/<id>.test.mjs` covers one dialect each: a test per construct, and the 22 TPC-H queries in that dialect's syntax (`tests/dialects/tpch.mjs`). Every pure function takes the dialect profile as its last argument (`analyse(sql, dialectOf('postgres'))`) and reads T-SQL without one.
 
 ## Embedding in the blogs
 
@@ -66,7 +79,8 @@ Arrange the samples in the page (tabs, view, folded branches, moved tables), sav
 
 ```
 index.html                 the application (HTML + CSS + JS, no dependencies)
-docs/dialects-plan.md      plan for the other SQL dialects
+docs/dialects-plan.md      plan and status of the SQL dialects
 Demo/SQLVizDemo.json       the built-in samples, saved with Save…; index.html embeds a copy
-tests/parser.test.mjs      parser / analyser / formatter tests (node:test)
+tests/parser.test.mjs      parser / analyser / formatter tests, T-SQL (node:test)
+tests/dialects/            one test file per other dialect, and the TPC-H corpus
 ```

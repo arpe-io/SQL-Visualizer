@@ -227,10 +227,36 @@ svg.stale #vp{pointer-events:none;opacity:.45}
 {
   "app": "tsql-join-visualizer",
   "version": 1,
-  "savedAt": "2026-12-04T17:30:39.706Z",
+  "savedAt": "2026-12-05T00:27:35.533Z",
+  "dialect": "tsql",
   "mode": "extended",
+  "orient": "lr",
   "active": 0,
   "tabs": [
+    {
+      "name": "CTE",
+      "query": "    WITH OrderTotals\n    AS (\n        SELECT  O.orderid ,\n                O.custid ,\n                SUM(OD.qty * OD.unitprice * ( 1 - OD.discount )) AS val\n        FROM    Sales.Orders AS O\n                INNER JOIN Sales.OrderDetails AS OD ON O.orderid = OD.orderid\n        GROUP BY O.orderid ,\n                O.custid ) ,\n        GrandTotal\n    AS ( SELECT SUM(val) AS grandtotalval\n         FROM   OrderTotals ) ,\n        CustomerTotals\n    AS ( SELECT custid ,\n                SUM(val) AS custtotalval\n         FROM   OrderTotals\n         GROUP BY custid )\n    SELECT  O.orderid ,\n            O.custid ,\n            CAST(O.val AS NUMERIC(12, 2)) AS val ,\n            CAST(O.val / G.grandtotalval * 100.0 AS NUMERIC(5, 2)) AS pctall ,\n            CAST(O.val / C.custtotalval * 100.0 AS NUMERIC(5, 2)) AS pctcust\n    FROM    OrderTotals AS O\n            CROSS JOIN GrandTotal AS G\n            INNER JOIN CustomerTotals AS C ON O.custid = C.custid;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {},
+        "extended-lr": {},
+        "extended-tb": {},
+        "extended-rl": {},
+        "extended-bt": {}
+      }
+    },
+    {
+      "name": "DSS",
+      "query": "SELECT\n    admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME,\n    admbowh.VW_PAYS.LB_PAYS,\n    admbowh.VW_DIVISION.LB_DIVISION,\n    admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION,\n    admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE,\n    admbowh.VW_MARQUE.LB_MARQUE,\n    admbowh.VW_SEGMENT.LB_SEGMENT,\n    admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL,\n    admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE,\n    admbowh.VW_FAMILLE.LB_FAMILLE,\n    admbowh.VW_FAMILLE.CD_FAMILLE,\n    admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE,\n    admbowh.VW_GAMME.CD_GAMME,\n    admbowh.VW_GAMME.LB_GAMME,\n    admbowh.VW_PHASE.LB_PHASE,\n    admbowh.PRODUCT.STOCK_CODE,\n    admbowh.PRODUCT.PRODUCT_NAME,\n    admbowh.VW_FORMAT.LB_FORMAT,\n    admbowh.TIME_DAYS.YEAR_NO,\n    right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM0_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM1_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM2_CNS),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM2),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM2),\n    DIRECTION_REGION.EMPLOYEE_ID,\n    admbowh.EMPLOYEE.EMPLOYEE_NAME,\n    admbowh.EMPLOYEE.EMPLOYEE_ID,\n    CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end,\n    admbowh.VW_COULEUR.LB_COULEUR,\n    admbowh.VW_ASPECT.LB_ASPECT\nFROM admbowh.EMPLOYEE\nRIGHT JOIN admbowh.V33_AGR_CA_1050\n    ON (admbowh.EMPLOYEE.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_CHEF_SECTEUR AND admbowh.V33_AGR_CA_1050.TYPE_CA = 'C')\nINNER JOIN admbowh.VW_PAYS\n    ON (admbowh.V33_AGR_CA_1050.ID_PAYS = admbowh.VW_PAYS.ID_PAYS)\nINNER JOIN admbowh.TIME_DAYS\n    ON (admbowh.V33_AGR_CA_1050.DT_PERIODE = admbowh.TIME_DAYS.DAY_DATE)\nINNER JOIN admbowh.VW_SUPER_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.VW_SUPER_FAMILLE.ID_SUPER_FAMILLE)\nINNER JOIN admbowh.VW_SUPER_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_MARQUE = admbowh.VW_SUPER_MARQUE.ID_SUPER_MARQUE)\nINNER JOIN admbowh.VW_SEGMENT\n    ON (admbowh.V33_AGR_CA_1050.ID_SEGMENT = admbowh.VW_SEGMENT.ID_SEGMENT)\nINNER JOIN admbowh.VW_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_FAMILLE = admbowh.VW_FAMILLE.ID_FAMILLE)\nINNER JOIN admbowh.LEGAL_ENTITY\n    ON (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_KEY = admbowh.V33_AGR_CA_1050.ID_SOCIETE)\nINNER JOIN admbowh.VW_SOUS_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SOUS_FAMILLE = admbowh.VW_SOUS_FAMILLE.ID_SOUS_FAMILLE)\nINNER JOIN admbowh.VW_FORMAT\n    ON (admbowh.V33_AGR_CA_1050.ID_FORMAT = admbowh.VW_FORMAT.ID_FORMAT)\nINNER JOIN admbowh.PRODUCT\n    ON (admbowh.V33_AGR_CA_1050.ID_ARTICLE = admbowh.PRODUCT.PRODUCT_KEY)\nINNER JOIN admbowh.VW_COULEUR\n    ON (admbowh.PRODUCT.V33_ID_COULEUR = admbowh.VW_COULEUR.ID_COULEUR)\nINNER JOIN admbowh.VW_ASPECT\n    ON (admbowh.PRODUCT.V33_ID_ASPECT = admbowh.VW_ASPECT.ID_ASPECT)\nINNER JOIN admbowh.VW_PHASE\n    ON (admbowh.PRODUCT.V33_ID_PHASE = admbowh.VW_PHASE.ID_PHASE)\nINNER JOIN admbowh.VW_SOUS_DIVISION\n    ON (admbowh.VW_SOUS_DIVISION.ID_SOUS_DIVISION = admbowh.V33_AGR_CA_1050.ID_SOUS_DIVISION)\nINNER JOIN admbowh.VW_DIVISION\n    ON (admbowh.VW_DIVISION.ID_DIVISION = admbowh.V33_AGR_CA_1050.ID_DIVISION)\nINNER JOIN admbowh.EMPLOYEE DIRECTION_REGION\n    ON (DIRECTION_REGION.EMPLOYEE_ROLE = 'DR' AND DIRECTION_REGION.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_DIR_REGION_CS)\nINNER JOIN admbowh.VW_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_MARQUE = admbowh.VW_MARQUE.ID_MARQUE)\nINNER JOIN admbowh.VW_NATION_EXPORT\n    ON (admbowh.VW_NATION_EXPORT.ID_NATION_EXPORT = admbowh.V33_AGR_CA_1050.ID_NATION_EXPORT)\nINNER JOIN admbowh.VW_GAMME\n    ON (admbowh.V33_AGR_CA_1050.ID_GAMME = admbowh.VW_GAMME.ID_GAMME)\nINNER JOIN admbowh.CORRES_SFAM_SEGCIAL\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.CORRES_SFAM_SEGCIAL.ID_SUPER_FAMILLE)\nWHERE (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_CODE IN (1) AND admbowh.VW_DIVISION.CD_DIVISION IN ('01   ') AND admbowh.TIME_DAYS.YEAR_NO = '2013' AND right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2) BETWEEN '01' AND '12' AND admbowh.VW_SUPER_MARQUE.CD_SUPER_MARQUE IN ('L'))\nGROUP BY admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME, admbowh.VW_PAYS.LB_PAYS, admbowh.VW_DIVISION.LB_DIVISION, admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION, admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE, admbowh.VW_MARQUE.LB_MARQUE, admbowh.VW_SEGMENT.LB_SEGMENT, admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL, admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE, admbowh.VW_FAMILLE.LB_FAMILLE, admbowh.VW_FAMILLE.CD_FAMILLE, admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE, admbowh.VW_GAMME.CD_GAMME, admbowh.VW_GAMME.LB_GAMME, admbowh.VW_PHASE.LB_PHASE, admbowh.PRODUCT.STOCK_CODE, admbowh.PRODUCT.PRODUCT_NAME, admbowh.VW_FORMAT.LB_FORMAT, admbowh.TIME_DAYS.YEAR_NO, right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2), DIRECTION_REGION.EMPLOYEE_ID, admbowh.EMPLOYEE.EMPLOYEE_NAME, admbowh.EMPLOYEE.EMPLOYEE_ID, CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end, admbowh.VW_COULEUR.LB_COULEUR, admbowh.VW_ASPECT.LB_ASPECT\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {},
+        "extended-lr": {},
+        "extended-tb": {}
+      }
+    },
     {
       "name": "INDUS",
       "query": "SELECT\n    dbo.SegmentRequirement.SegmentRequirementGlobalId AS RefTournee,\n    dbo.SegmentRequirement.ID AS Tournee,\n    SegmentRequirement_1.SegmentRequirementGlobalId AS RefComp,\n    SegmentRequirement_1.ID AS NumComp,\n    SegmentRequirement_2.ID AS Groupage,\n    md.Name AS MatiereID,\n    EquSrc.ID AS CuveOrigine,\n    mr.Quantity AS VolumeCuveOrigine,\n    UOMSrc.Name AS UOM_Volume,\n    mrpv1.ValueString AS CodeProduitOrigine,\n    mrpv2.ValueString AS FamilleProduitOrigine,\n    mrpv3.ValueString AS cdCepage,\n    mrpv4.ValueString AS cdFraction,\n    mrpv5.ValueString AS cdCru,\n    mrpv6.ValueString AS FamilleCru,\n    mrpv7.ValueString AS GrandeFamilleCru,\n    mrpv8.ValueString AS Marcs,\n    mrpv9.ValueString AS GUIDTiersOrigine,\n    mrpv10.ValueString AS CodeTiersOrigine,\n    mrpv11.ValueString AS OrigineRaisinVin,\n    mrpv12.ValueString AS CritereQualiFiliere,\n    mrpv13.ValueString AS CritereQualiSulfi,\n    mrpv14.ValueString AS CritereQualiDefaut,\n    dbo.Value.ValueString AS EchantillonID\nFROM dbo.Value\nRIGHT OUTER JOIN dbo.SegmentParameter\n    ON dbo.Value.ValueGlobalId = dbo.SegmentParameter.ValueGlobalId\nRIGHT OUTER JOIN dbo.OperationsSchedule AS osc\n    INNER JOIN dbo.OperationsRequest AS ore\n        ON ore.OperationsScheduleGlobalId = osc.OperationsScheduleGlobalId\n        AND osc.OperationsTypeGlobalId IN (\n            SELECT\n                OperationsTypeGlobalId\n            FROM dbo.OperationsType\n            WHERE (ID = 'DetailComp'))\n    INNER JOIN dbo.SegmentRequirement\n        ON dbo.SegmentRequirement.OperationsRequestGlobalId = ore.OperationsRequestGlobalId\n    INNER JOIN dbo.JobOrder\n        ON dbo.JobOrder.SegmentRequirementGlobalId = dbo.SegmentRequirement.SegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_1\n        ON dbo.SegmentRequirement.SegmentRequirementGlobalId = SegmentRequirement_1.ParentSegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_2\n        ON SegmentRequirement_1.SegmentRequirementGlobalId = SegmentRequirement_2.ParentSegmentRequirementGlobalId\n    ON dbo.SegmentParameter.SegmentRequirementGlobalId = SegmentRequirement_1.SegmentRequirementGlobalId\n    AND dbo.SegmentParameter.ID = 'EchantillonID'\nLEFT OUTER JOIN dbo.MaterialRequirement AS mr\n    ON mr.SegmentRequirementGlobalId = SegmentRequirement_2.SegmentRequirementGlobalId\nLEFT OUTER JOIN dbo.MaterialDefinition AS md\n    ON mr.MaterialDefinitionGlobalId = md.MaterialDefinitionGlobalId\nLEFT OUTER JOIN dbo.Equipment AS EquSrc\n    ON mr.StorageLocationGlobalId = EquSrc.EquipmentGlobalId\nLEFT OUTER JOIN dbo.UnitOfMeasure AS UOMSrc\n    ON mr.UnitOfMeasureGlobalId = UOMSrc.UnitOfMeasureGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp1\n    ON mr.MaterialRequirementGlobalId = mrp1.MaterialRequirementGlobalId\n    AND mrp1.ID = 'CodeProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv1\n    ON mrpv1.ValueGlobalId = mrp1.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp2\n    ON mr.MaterialRequirementGlobalId = mrp2.MaterialRequirementGlobalId\n    AND mrp2.ID = 'FamilleProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv2\n    ON mrpv2.ValueGlobalId = mrp2.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp3\n    ON mr.MaterialRequirementGlobalId = mrp3.MaterialRequirementGlobalId\n    AND mrp3.ID = 'cdCepage'\nLEFT OUTER JOIN dbo.Value AS mrpv3\n    ON mrpv3.ValueGlobalId = mrp3.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp4\n    ON mr.MaterialRequirementGlobalId = mrp4.MaterialRequirementGlobalId\n    AND mrp4.ID = 'cdFraction'\nLEFT OUTER JOIN dbo.Value AS mrpv4\n    ON mrpv4.ValueGlobalId = mrp4.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp5\n    ON mr.MaterialRequirementGlobalId = mrp5.MaterialRequirementGlobalId\n    AND mrp5.ID = 'cdCru'\nLEFT OUTER JOIN dbo.Value AS mrpv5\n    ON mrpv5.ValueGlobalId = mrp5.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp6\n    ON mr.MaterialRequirementGlobalId = mrp6.MaterialRequirementGlobalId\n    AND mrp6.ID = 'FamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv6\n    ON mrpv6.ValueGlobalId = mrp6.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp7\n    ON mr.MaterialRequirementGlobalId = mrp7.MaterialRequirementGlobalId\n    AND mrp7.ID = 'GrandeFamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv7\n    ON mrpv7.ValueGlobalId = mrp7.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp8\n    ON mr.MaterialRequirementGlobalId = mrp8.MaterialRequirementGlobalId\n    AND mrp8.ID = 'Marcs'\nLEFT OUTER JOIN dbo.Value AS mrpv8\n    ON mrpv8.ValueGlobalId = mrp8.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp9\n    ON mr.MaterialRequirementGlobalId = mrp9.MaterialRequirementGlobalId\n    AND mrp9.ID = 'GUIDTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv9\n    ON mrpv9.ValueGlobalId = mrp9.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp10\n    ON mr.MaterialRequirementGlobalId = mrp10.MaterialRequirementGlobalId\n    AND mrp10.ID = 'CodeTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv10\n    ON mrpv10.ValueGlobalId = mrp10.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp11\n    ON mr.MaterialRequirementGlobalId = mrp11.MaterialRequirementGlobalId\n    AND mrp11.ID = 'OrigineRaisinVin'\nLEFT OUTER JOIN dbo.Value AS mrpv11\n    ON mrpv11.ValueGlobalId = mrp11.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp12\n    ON mr.MaterialRequirementGlobalId = mrp12.MaterialRequirementGlobalId\n    AND mrp12.ID = 'CritereQualiFiliere'\nLEFT OUTER JOIN dbo.Value AS mrpv12\n    ON mrpv12.ValueGlobalId = mrp12.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp13\n    ON mr.MaterialRequirementGlobalId = mrp13.MaterialRequirementGlobalId\n    AND mrp13.ID = 'CritereQualiSulfi'\nLEFT OUTER JOIN dbo.Value AS mrpv13\n    ON mrpv13.ValueGlobalId = mrp13.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp14\n    ON mr.MaterialRequirementGlobalId = mrp14.MaterialRequirementGlobalId\n    AND mrp14.ID = 'CritereQualiDefaut'\nLEFT OUTER JOIN dbo.Value AS mrpv14\n    ON mrpv14.ValueGlobalId = mrp14.ValueGlobalId\n",
@@ -323,85 +349,8 @@ svg.stale #vp{pointer-events:none;opacity:.45}
             "dx": -401.9027911243807,
             "dy": 133.30593730390325
           }
-        }
-      }
-    },
-    {
-      "name": "DSS",
-      "query": "SELECT\n    admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME,\n    admbowh.VW_PAYS.LB_PAYS,\n    admbowh.VW_DIVISION.LB_DIVISION,\n    admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION,\n    admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE,\n    admbowh.VW_MARQUE.LB_MARQUE,\n    admbowh.VW_SEGMENT.LB_SEGMENT,\n    admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL,\n    admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE,\n    admbowh.VW_FAMILLE.LB_FAMILLE,\n    admbowh.VW_FAMILLE.CD_FAMILLE,\n    admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE,\n    admbowh.VW_GAMME.CD_GAMME,\n    admbowh.VW_GAMME.LB_GAMME,\n    admbowh.VW_PHASE.LB_PHASE,\n    admbowh.PRODUCT.STOCK_CODE,\n    admbowh.PRODUCT.PRODUCT_NAME,\n    admbowh.VW_FORMAT.LB_FORMAT,\n    admbowh.TIME_DAYS.YEAR_NO,\n    right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM0_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM1_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM2_CNS),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM2),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM2),\n    DIRECTION_REGION.EMPLOYEE_ID,\n    admbowh.EMPLOYEE.EMPLOYEE_NAME,\n    admbowh.EMPLOYEE.EMPLOYEE_ID,\n    CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end,\n    admbowh.VW_COULEUR.LB_COULEUR,\n    admbowh.VW_ASPECT.LB_ASPECT\nFROM admbowh.EMPLOYEE\nRIGHT JOIN admbowh.V33_AGR_CA_1050\n    ON (admbowh.EMPLOYEE.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_CHEF_SECTEUR AND admbowh.V33_AGR_CA_1050.TYPE_CA = 'C')\nINNER JOIN admbowh.VW_PAYS\n    ON (admbowh.V33_AGR_CA_1050.ID_PAYS = admbowh.VW_PAYS.ID_PAYS)\nINNER JOIN admbowh.TIME_DAYS\n    ON (admbowh.V33_AGR_CA_1050.DT_PERIODE = admbowh.TIME_DAYS.DAY_DATE)\nINNER JOIN admbowh.VW_SUPER_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.VW_SUPER_FAMILLE.ID_SUPER_FAMILLE)\nINNER JOIN admbowh.VW_SUPER_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_MARQUE = admbowh.VW_SUPER_MARQUE.ID_SUPER_MARQUE)\nINNER JOIN admbowh.VW_SEGMENT\n    ON (admbowh.V33_AGR_CA_1050.ID_SEGMENT = admbowh.VW_SEGMENT.ID_SEGMENT)\nINNER JOIN admbowh.VW_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_FAMILLE = admbowh.VW_FAMILLE.ID_FAMILLE)\nINNER JOIN admbowh.LEGAL_ENTITY\n    ON (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_KEY = admbowh.V33_AGR_CA_1050.ID_SOCIETE)\nINNER JOIN admbowh.VW_SOUS_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SOUS_FAMILLE = admbowh.VW_SOUS_FAMILLE.ID_SOUS_FAMILLE)\nINNER JOIN admbowh.VW_FORMAT\n    ON (admbowh.V33_AGR_CA_1050.ID_FORMAT = admbowh.VW_FORMAT.ID_FORMAT)\nINNER JOIN admbowh.PRODUCT\n    ON (admbowh.V33_AGR_CA_1050.ID_ARTICLE = admbowh.PRODUCT.PRODUCT_KEY)\nINNER JOIN admbowh.VW_COULEUR\n    ON (admbowh.PRODUCT.V33_ID_COULEUR = admbowh.VW_COULEUR.ID_COULEUR)\nINNER JOIN admbowh.VW_ASPECT\n    ON (admbowh.PRODUCT.V33_ID_ASPECT = admbowh.VW_ASPECT.ID_ASPECT)\nINNER JOIN admbowh.VW_PHASE\n    ON (admbowh.PRODUCT.V33_ID_PHASE = admbowh.VW_PHASE.ID_PHASE)\nINNER JOIN admbowh.VW_SOUS_DIVISION\n    ON (admbowh.VW_SOUS_DIVISION.ID_SOUS_DIVISION = admbowh.V33_AGR_CA_1050.ID_SOUS_DIVISION)\nINNER JOIN admbowh.VW_DIVISION\n    ON (admbowh.VW_DIVISION.ID_DIVISION = admbowh.V33_AGR_CA_1050.ID_DIVISION)\nINNER JOIN admbowh.EMPLOYEE DIRECTION_REGION\n    ON (DIRECTION_REGION.EMPLOYEE_ROLE = 'DR' AND DIRECTION_REGION.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_DIR_REGION_CS)\nINNER JOIN admbowh.VW_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_MARQUE = admbowh.VW_MARQUE.ID_MARQUE)\nINNER JOIN admbowh.VW_NATION_EXPORT\n    ON (admbowh.VW_NATION_EXPORT.ID_NATION_EXPORT = admbowh.V33_AGR_CA_1050.ID_NATION_EXPORT)\nINNER JOIN admbowh.VW_GAMME\n    ON (admbowh.V33_AGR_CA_1050.ID_GAMME = admbowh.VW_GAMME.ID_GAMME)\nINNER JOIN admbowh.CORRES_SFAM_SEGCIAL\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.CORRES_SFAM_SEGCIAL.ID_SUPER_FAMILLE)\nWHERE (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_CODE IN (1) AND admbowh.VW_DIVISION.CD_DIVISION IN ('01   ') AND admbowh.TIME_DAYS.YEAR_NO = '2013' AND right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2) BETWEEN '01' AND '12' AND admbowh.VW_SUPER_MARQUE.CD_SUPER_MARQUE IN ('L'))\nGROUP BY admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME, admbowh.VW_PAYS.LB_PAYS, admbowh.VW_DIVISION.LB_DIVISION, admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION, admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE, admbowh.VW_MARQUE.LB_MARQUE, admbowh.VW_SEGMENT.LB_SEGMENT, admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL, admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE, admbowh.VW_FAMILLE.LB_FAMILLE, admbowh.VW_FAMILLE.CD_FAMILLE, admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE, admbowh.VW_GAMME.CD_GAMME, admbowh.VW_GAMME.LB_GAMME, admbowh.VW_PHASE.LB_PHASE, admbowh.PRODUCT.STOCK_CODE, admbowh.PRODUCT.PRODUCT_NAME, admbowh.VW_FORMAT.LB_FORMAT, admbowh.TIME_DAYS.YEAR_NO, right (rtrim('00' + convert(char, datepart(mm, admbowh.TIME_DAYS.DAY_DATE))), 2), DIRECTION_REGION.EMPLOYEE_ID, admbowh.EMPLOYEE.EMPLOYEE_NAME, admbowh.EMPLOYEE.EMPLOYEE_ID, CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end, admbowh.VW_COULEUR.LB_COULEUR, admbowh.VW_ASPECT.LB_ASPECT\n",
-      "collapsed": [],
-      "expandedGroups": [],
-      "positions": {
-        "condensed": {}
-      }
-    },
-    {
-      "name": "CTE",
-      "query": "    WITH OrderTotals\n    AS (\n        SELECT  O.orderid ,\n                O.custid ,\n                SUM(OD.qty * OD.unitprice * ( 1 - OD.discount )) AS val\n        FROM    Sales.Orders AS O\n                INNER JOIN Sales.OrderDetails AS OD ON O.orderid = OD.orderid\n        GROUP BY O.orderid ,\n                O.custid ) ,\n        GrandTotal\n    AS ( SELECT SUM(val) AS grandtotalval\n         FROM   OrderTotals ) ,\n        CustomerTotals\n    AS ( SELECT custid ,\n                SUM(val) AS custtotalval\n         FROM   OrderTotals\n         GROUP BY custid )\n    SELECT  O.orderid ,\n            O.custid ,\n            CAST(O.val AS NUMERIC(12, 2)) AS val ,\n            CAST(O.val / G.grandtotalval * 100.0 AS NUMERIC(5, 2)) AS pctall ,\n            CAST(O.val / C.custtotalval * 100.0 AS NUMERIC(5, 2)) AS pctcust\n    FROM    OrderTotals AS O\n            CROSS JOIN GrandTotal AS G\n            INNER JOIN CustomerTotals AS C ON O.custid = C.custid;\n",
-      "collapsed": [],
-      "expandedGroups": [],
-      "positions": {
-        "condensed": {},
-        "extended-lr": {
-          "0:o": {
-            "dx": 0,
-            "dy": -18.666666666666686
-          },
-          "1:o": {
-            "dx": -47.92936975815712,
-            "dy": -191.24706582462088
-          },
-          "1:od": {
-            "dx": -45.35313029054896,
-            "dy": -134.52050312506256
-          },
-          "0:g": {
-            "dx": -33.735620320990336,
-            "dy": -119.38306747700483
-          },
-          "2:ordertotals": {
-            "dx": -17.341204474953997,
-            "dy": -192.41176470588235
-          },
-          "0:c": {
-            "dx": -3.497771609084907,
-            "dy": -38.185120077694165
-          },
-          "3:ordertotals": {
-            "dx": 11.105910357307039,
-            "dy": -15.588235294117652
-          }
         },
-        "extended-rl": {
-          "0:o": {
-            "dx": 0,
-            "dy": -18.666666666666686
-          },
-          "1:o": {
-            "dx": 47.92936975815701,
-            "dy": -191.24706582462088
-          },
-          "1:od": {
-            "dx": 45.35313029054896,
-            "dy": -134.52050312506256
-          },
-          "0:g": {
-            "dx": 33.735620320990336,
-            "dy": -119.38306747700483
-          },
-          "2:ordertotals": {
-            "dx": 17.341204474953884,
-            "dy": -192.41176470588235
-          },
-          "0:c": {
-            "dx": 3.497771609084907,
-            "dy": -38.185120077694165
-          },
-          "3:ordertotals": {
-            "dx": -11.105910357307039,
-            "dy": -15.588235294117652
-          }
-        }
+        "extended-tb": {}
       }
     }
   ]
@@ -773,7 +722,8 @@ function showError(){
 let MODE=DEMO.mode==='extended'?'extended':'condensed';try{MODE=localStorage.getItem('tsql-viz-mode')||MODE}catch(_){}
 let OFF={condensed:{},extended:{}};
 /* flow direction of the extended view; hand positions are kept per view and per direction ("extended" holds those of earlier versions, which used another layout) */
-let ORIENT='rl';try{const o=localStorage.getItem('tsql-viz-orient');if(['rl','lr','tb','bt'].includes(o))ORIENT=o}catch(_){}
+/* first visit: the direction saved with the samples (Demo/SQLVizDemo.json, "orient"); then the visitor's last choice */
+let ORIENT=['rl','lr','tb','bt'].includes(DEMO.orient)?DEMO.orient:'rl';try{const o=localStorage.getItem('tsql-viz-orient');if(['rl','lr','tb','bt'].includes(o))ORIENT=o}catch(_){}
 const HORIZ=()=>ORIENT==='rl'||ORIENT==='lr',LK=()=>MODE==='condensed'?'condensed':'extended-'+ORIENT,offs=()=>OFF[LK()]||(OFF[LK()]={});
 const saveOff=()=>saveTabs();
 let AUTO=true;try{AUTO=localStorage.getItem('tsql-viz-auto')!=='0'}catch(_){}

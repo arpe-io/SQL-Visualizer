@@ -16,7 +16,7 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 - **Highlight ruler** — a strip next to the editor scrollbar shows where highlighted lines are; ↑ / ↓ jump between them.
 - **Two views**
   - *Condensed*: the main join chain runs vertically, side tables branch to the right, and three or more identical sibling branches are folded into one stacked box (e.g. key/value property joins).
-  - *Extended*: layered graph with three-line nodes and join-type badges. The flow runs right to left by default; the ← → ↓ ↑ buttons turn it. The automatic layout keeps each nested query (CTE, subquery, derived table, UNION branch) in its own frame, orders each layer to reduce crossings, routes long edges between the tables and spreads a wide fan (a star schema) over two or three staggered layers.
+  - *Extended*: layered graph with three-line nodes and join-type badges. The flow runs left to right on the first visit (the `orient` of the samples file; right to left when it has none); the ← → ↓ ↑ buttons turn it and the choice is remembered. The automatic layout keeps each nested query (CTE, subquery, derived table, UNION branch) in its own frame, orders each layer to reduce crossings, routes long edges between the tables and spreads a wide fan (a star schema) over two or three staggered layers.
 - **Expand / collapse** any branch, *Expand all* / *Collapse all*.
 - **Move tables by hand** (Shift-drag moves the whole branch); positions are kept per tab, per view and per flow direction, *Reset positions* restores the automatic layout. A table dragged back within 10 px of its automatic place snaps to it and is no longer counted as moved, so its edges are the automatic ones again; a moved table keeps the automatic lanes of its edges when they still cross nothing. Edges go around the tables they would otherwise cross, and the edges of a table moved by hand also avoid crossing other edges when a reasonable detour exists (a crossing costs about 220 px of detour, a table 1000). While a table is dragged its edges are hidden and nothing is computed; when it is dropped every edge is routed again (150 ms budget, then refined 20 ms at a time without blocking the page). Those edges also go round the frame labels.
 - **Auto-fit** keeps the whole graph in view; zooming or panning turns it off.
@@ -60,7 +60,7 @@ The page still sends nothing: it only runs in the visitor's browser. Browsers ke
 
 ## Changing the samples
 
-Arrange the samples in the page (tabs, view, folded branches, moved tables), save all tabs with *Save…* as `Demo/SQLVizDemo.json`, then paste the file's content into the `<script type="application/json" id="demo">` block of `index.html`. The tests fail while the two differ.
+Arrange the samples in the page (tabs, view, folded branches, moved tables), save all tabs with *Save…* as `Demo/SQLVizDemo.json` (the view and flow direction at save time become those of a first visit), then paste the file's content into the `<script type="application/json" id="demo">` block of `index.html`. The tests fail while the two differ.
 
 ## Repository layout
 

@@ -29,7 +29,7 @@ function mp4({ w, h, timescale, delta, samples, avcC }, dataOffset) {
 }
 
 async function encode(times, w, h, fps, name, base) {
-  const load = (i) => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error('frame ' + i)); im.src = base + String(i).padStart(5, '0') + '.jpg'; });
+  const load = (i) => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error('frame ' + i)); im.src = base + String(i).padStart(5, '0') + '.png'; });
   const samples = []; let avcC = null, err = null;
   const enc = new VideoEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); samples.push({ data: d, key: c.type === 'key' });
     if (m && m.decoderConfig && m.decoderConfig.description) avcC = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer : m.decoderConfig.description); }, error: (e) => { err = e; } });

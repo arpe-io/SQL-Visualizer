@@ -115,7 +115,7 @@ svg.active .grp.sel,svg.active .grp.nb{opacity:1}
  <h1>Arpe - SQL Visualizer</h1>
  <span class="lock">● Runs only in your browser — nothing is sent anywhere</span>
  <p>Edit or paste a query on the right: the graph is rebuilt as you type. Click a table or a join to light up its code; click the code to find it in the graph.</p>
- <span class="hdact"><button class="btn" id="dtog" aria-expanded="false" aria-controls="dialects" title="Choose the SQL dialect">Dialect: <b id="dcur">T-SQL</b> ▾</button><button class="btn" id="fs" hidden>Full screen</button></span>
+ <span class="hdact"><button class="btn" id="helpb" aria-haspopup="dialog" aria-controls="help" title="Help, demo video and version (F1)">Help</button><button class="btn" id="dtog" aria-expanded="false" aria-controls="dialects" title="Choose the SQL dialect">Dialect: <b id="dcur">T-SQL</b> ▾</button><button class="btn" id="fs" hidden>Full screen</button></span>
 </header>
 <section id="dialects" aria-label="SQL dialect" hidden>
  <div class="dhead"><b>SQL dialect</b><span class="mut">Applies to the current tab; new tabs use the last dialect chosen.</span><span class="sp"></span><button class="btn" id="dhide">Hide</button></div>
@@ -181,6 +181,15 @@ svg.active .grp.sel,svg.active .grp.nb{opacity:1}
 #toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#1c2430;color:#e6edf3;border:1px solid #2f3a48;border-radius:8px;padding:8px 10px 8px 14px;font-size:13.5px;box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:5;max-width:90%}
 #toast[hidden]{display:none}
 #right{position:relative}
+#help{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:16px}#help[hidden]{display:none}
+.hdlg{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.hdlg .hv{font-size:13px;font-weight:600;color:var(--muted);margin-left:6px}
+.hdlg video{display:block;width:100%;aspect-ratio:16/9;background:#111;border-radius:8px;margin:10px 0 4px}
+.hdlg ul{margin:8px 0 12px;padding-left:18px;font-size:14px}.hdlg li{margin:4px 0}
+.hdlg kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--soft)}
+.hdlg .links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:4px 0 14px}
+.hdlg a{color:var(--core)}.hdlg a:hover{color:var(--red)}
+.hdlg .by{font-size:13.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin:0 0 12px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:16px}
 #modal[hidden]{display:none}
 .dlg{background:var(--card);color:var(--ink);border-radius:12px;padding:20px 22px;width:min(460px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);border-top:5px solid var(--red)}
@@ -229,6 +238,22 @@ svg.stale #vp{pointer-events:none;opacity:.45}
  </section>
 </main>
 <nav id="rail" aria-label="Page sections"><button data-go="header"><span>Top</span></button><button data-go="left"><span>Graph</span></button><button data-go="right"><span>SQL</span></button><div id="rthumb"></div></nav>
+<div id="help" hidden><div class="dlg hdlg" role="dialog" aria-modal="true" aria-labelledby="helpt">
+ <h3 id="helpt">Arpe SQL Visualizer<span class="hv" id="hver"></span></h3>
+ <p class="note">Draws how a SQL query joins its tables, and links the graph and the query both ways. It runs only in your browser: the query is never sent anywhere.</p>
+ <video id="hvid" controls preload="none" playsinline aria-label="Demo video (1 min 55 s, no sound)"></video>
+ <div class="links"><a id="hvlink" target="_blank" rel="noopener">Open the video in a new tab</a><span class="mut">1 min 55 s, no sound</span></div>
+ <ul>
+  <li>Click a table, a join or a CTE label in the graph: its code lights up. Click in the query: the graph finds the table, join or CTE.</li>
+  <li><kbd>↑</kbd> <kbd>↓</kbd> above the query step through the highlighted lines; <i>Show details</i> explains the selection and what is worth knowing.</li>
+  <li>Drag a table to move it (<kbd>Shift</kbd>: with its branch), drag the background to pan, use the wheel or pinch to zoom.</li>
+  <li><i>Dialect</i> chooses how the current tab is read; <i>Samples</i> opens example queries for each dialect; <i>Save…</i> / <i>Open…</i> keep your tabs in a file.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo, <kbd>F2</kbd> renames a tab, <kbd>Esc</kbd> clears the selection.</li>
+ </ul>
+ <p class="by">Made by Romain Ferraton, <a href="https://arpe.io" target="_blank" rel="noopener">arpe.io</a></p>
+ <div class="links"><a href="https://www.linkedin.com/in/romainferraton/" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/arpe-io/SQL-Visualizer" target="_blank" rel="noopener">Source code on GitHub</a><a href="https://github.com/arpe-io/SQL-Visualizer/issues" target="_blank" rel="noopener">Report an issue</a></div>
+ <div class="acts"><span class="sp"></span><button class="btn pri" id="hclose">Close</button></div>
+</div></div>
 <div id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt">
  <h3 id="dlgt">Save to file</h3>
  <p class="note">What should go in the file?</p>
@@ -2316,6 +2341,18 @@ function setDialect(id){if(!isReady(id))return;DEF_DIALECT=id;try{localStorage.s
  $('dlist').addEventListener('click',ev=>{const b=ev.target.closest('.dl');if(b)setDialect(b.dataset.d)});
  tog.onclick=()=>show(bar.hidden);$('dhide').onclick=()=>{show(false);tog.focus()};
  drawDialects();try{if(localStorage.getItem('tsql-viz-dialectbar')==='1')show(true)}catch(_){}}
+
+/* ---- help: what the tool does, the demo video, version and credits.
+   The video (Demo/video/sql-visualizer-demo.mp4, next to this page) is only fetched once the help is opened ---- */
+const APP_VERSION='1.1.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
+{const dlg=$('help'),v=$('hvid'),btn=$('helpb');let back=null;
+ $('hver').textContent='version '+APP_VERSION;$('hvlink').href=VIDEO;
+ const open=()=>{back=document.activeElement;if(!v.getAttribute('src')){v.preload='metadata';v.src=VIDEO}dlg.hidden=false;$('hclose').focus()};
+ const close=()=>{dlg.hidden=true;v.pause();if(back&&back.focus)back.focus()};
+ btn.onclick=open;$('hclose').onclick=close;
+ dlg.addEventListener('click',ev=>{if(ev.target===dlg)close()});
+ dlg.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();close()}});
+ document.addEventListener('keydown',ev=>{if(ev.key==='F1'){ev.preventDefault();if(dlg.hidden)open();else close()}})}
 
 /* ---- phones: the rail on the left scrolls the page (the graph and the editor keep their own touches) ---- */
 {const rail=$('rail'),th=$('rthumb'),bs=[...rail.querySelectorAll('[data-go]')],sec=b=>b.dataset.go==='header'?document.querySelector('header'):$(b.dataset.go);

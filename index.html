@@ -931,9 +931,9 @@ function layout(){
    return heavy?spine(heavy,x,Math.max(y+v.h+D.VG,cy)):bottom};
   let y=0;for(const r of rv)y=spine(r,0,y)+D.VG*3;return}
  layered()}
-function geo(a,b,pts,ca){
+function geo0(a,b,pts,ca,ordered){
  const X=MODE==='extended',V=X&&!HORIZ(),side=(v,p)=>V?{x:v.x+v.w/2,y:p.y>v.y+v.h/2?v.y+v.h:v.y}:{x:p.x>v.x+v.w/2?v.x+v.w:v.x,y:v.y+v.h/2};
- if(pts&&pts.length){const ma={x:a.x+a.w/2,y:a.y+a.h/2},mb={x:b.x+b.w/2,y:b.y+b.h/2},f=pts[0],l=pts[pts.length-1],dd=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);if(dd(l,ma)+dd(f,mb)<dd(f,ma)+dd(l,mb))pts=[...pts].reverse();
+ if(pts&&pts.length){const ma={x:a.x+a.w/2,y:a.y+a.h/2},mb={x:b.x+b.w/2,y:b.y+b.h/2},f=pts[0],l=pts[pts.length-1],dd=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);if(!ordered&&dd(l,ma)+dd(f,mb)<dd(f,ma)+dd(l,mb))pts=[...pts].reverse();
   const S=side(a,pts[0]),T=side(b,pts[pts.length-1]),all=[S,...pts,T];let d=`M${S.x},${S.y}`;
   for(let i=1;i<all.length;i++){const p=all[i-1],q=all[i];if(V){const h=(q.y-p.y)/2;d+=` C${p.x},${p.y+h} ${q.x},${q.y-h} ${q.x},${q.y}`}else{const h=(q.x-p.x)/2;d+=` C${p.x+h},${p.y} ${q.x-h},${q.y} ${q.x},${q.y}`}}
   const u=ca?all[1]:all[all.length-2],w=ca?S:T;return{d,x1:S.x,y1:S.y,x2:T.x,y2:T.y,bx:(u.x+w.x)/2,by:(u.y+w.y)/2}}
@@ -946,16 +946,100 @@ function geo(a,b,pts,ca){
   return{d:`M${x1},${y1} C${x1},${y1+d} ${x2},${y2-d} ${x2},${y2}`,x1,y1,x2,y2}}
  const r=b.x>a.x,x1=r?a.x+a.w:a.x,y1=a.y+a.h/2,x2=r?b.x:b.x+b.w,y2=b.y+b.h/2,d=(x2-x1)/2;
  return{d:`M${x1},${y1} C${x1+d},${y1} ${x2-d},${y2} ${x2},${y2}`,x1,y1,x2,y2}}
+/* Edges that go around the tables. An edge whose usual path (the automatic route, or the curve between its two tables)
+   crosses another table is routed again: it goes round that table by one or two of its corners, kept at a margin,
+   picking the shortest way that crosses nothing else; points that turn out useless are dropped, and the path is
+   drawn with the same smooth curves as the automatic layout. The tables (with their margin) are the obstacles. */
+let OBS=null;
+const obstacles=()=>OBS||(OBS=VIS.filter(v=>v.g).map(v=>({v,x0:v.x,y0:v.y,x1:v.x+v.w,y1:v.y+v.h})));
+function segHits(p,q,r,m){/* does segment p-q enter rectangle r grown by m (Liang-Barsky) */
+ let t0=0,t1=1;const dx=q.x-p.x,dy=q.y-p.y,P=[-dx,dx,-dy,dy],Q=[p.x-(r.x0-m),(r.x1+m)-p.x,p.y-(r.y0-m),(r.y1+m)-p.y];
+ for(let i=0;i<4;i++){if(P[i]===0){if(Q[i]<=0)return false}else{const t=Q[i]/P[i];if(P[i]<0){if(t>t0)t0=t}else if(t<t1)t1=t;if(t0>=t1)return false}}return true}
+function cubicPts(d,K=10){/* sample the cubic pieces of a path "M x,y C … C …" */const n=d.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g).map(Number),out=[{x:n[0],y:n[1]}];
+ for(let i=2;i+5<n.length;i+=6){const x0=out[out.length-1].x,y0=out[out.length-1].y;for(let k=1;k<=K;k++){const t=k/K,u=1-t,a=u*u*u,b=3*u*u*t,c=3*u*t*t,e=t*t*t;out.push({x:a*x0+b*n[i]+c*n[i+2]+e*n[i+4],y:a*y0+b*n[i+1]+c*n[i+3]+e*n[i+5]})}}return out}
+function hitOf(d,obs,m){const ps=cubicPts(d);for(let i=1;i<ps.length;i++)for(const r of obs)if(segHits(ps[i-1],ps[i],r,m))return r;return null}
+/* Cost of a path: tables crossed weigh most, then crossings with other edges, then length. */
+const W_TABLE=1000,W_CROSS=220;
+function segX(p,q,r,s){/* proper intersection of segments p-q and r-s */
+ const d=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x),d1=d(r,s,p),d2=d(r,s,q),d3=d(p,q,r),d4=d(p,q,s);return(d1>0)!==(d2>0)&&(d3>0)!==(d4>0)&&d1&&d2&&d3&&d4}
+const bbOf=ps=>{let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;for(const p of ps){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}return{x0,y0,x1,y1}};
+const bbMeet=(a,b)=>a.x0<=b.x1&&b.x0<=a.x1&&a.y0<=b.y1&&b.y0<=a.y1;
+/* Time budget. Going round the tables is cheap and always done. Avoiding the other edges costs more: it is only searched
+   until ROUTE_END (performance.now()); an edge drawn without that search is marked rough and refined later, in short slices. */
+let ROUTE_END=1/0;
+function geo(a,b,pts,ca,others,auto){
+ let q=geo0(a,b,pts,ca);const X=MODE==='extended',M=X?14:8,T=M-5,c=v=>({x:v.x+v.w/2,y:v.y+v.h/2}),ca0=c(a),cb0=c(b);
+ /* obstacles: every other table. One that overlaps an end of the edge is ignored; one that nearly touches an end keeps no
+    margin (t), since the edge must still reach that end */
+ const meet=(r,v,m)=>r.x0-m<v.x+v.w&&v.x<r.x1+m&&r.y0-m<v.y+v.h&&v.y<r.y1+m;
+ const obs=[...obstacles(),...(others?LABELS:[])].filter(r=>r.v!==a&&r.v!==b&&!meet(r,a,0)&&!meet(r,b,0)).map(r=>({...r,t:meet(r,a,M)||meet(r,b,M)?-1:T}));
+ /* other edges. Two edges of the same table meet at that table anyway: crossings close to it (zone) do not count */
+ const zone=v=>({x0:v.x-40,y0:v.y-40,x1:v.x+v.w+40,y1:v.y+v.h+40}),inZ=(p,z)=>p.x>z.x0&&p.x<z.x1&&p.y>z.y0&&p.y<z.y1;
+ const all=(others||[]).map(o=>{const sh=[a,b].filter(v=>v===o.va||v===o.vb);return sh.length===2?null:{...o,z:sh.length?zone(sh[0]):null}}).filter(Boolean);
+ let rich=performance.now()<=ROUTE_END,oth=rich?all:[];
+ const measure=d=>{const ps=cubicPts(d,6),bb=bbOf(ps);let L=0,h=0,x=0;const rs=new Set();
+  const os=obs.filter(r=>r.x0-T<=bb.x1&&bb.x0<=r.x1+T&&r.y0-T<=bb.y1&&bb.y0<=r.y1+T),es=oth.filter(o=>bbMeet(o.bb,bb));
+  for(let i=1;i<ps.length;i++){const p=ps[i-1],u=ps[i];L+=Math.hypot(u.x-p.x,u.y-p.y);
+   for(const r of os)if(segHits(p,u,r,r.t)){h++;rs.add(r);break}
+   if(!es.length)continue;const sb={x0:Math.min(p.x,u.x),y0:Math.min(p.y,u.y),x1:Math.max(p.x,u.x),y1:Math.max(p.y,u.y)};
+   for(const o of es){if(!bbMeet(o.bb,sb)||o.z&&(inZ(p,o.z)||inZ(u,o.z)))continue;
+    for(let j=1;j<o.ps.length;j++)if(segX(p,u,o.ps[j-1],o.ps[j])){x++;for(const v of [o.va,o.vb]){const r=obs.find(r=>r.v===v);if(r)rs.add(r)}break}}}
+  return{L,h,x,rs:[...rs],cost:W_TABLE*h+W_CROSS*x+L}};
+ let m0=measure(q.d);
+ /* an edge of a moved table first tries the lanes of its automatic route, and keeps them if they cost no more */
+ if(auto&&auto!==pts){const qa=geo0(a,b,auto,ca),ma=measure(qa.d);if(ma.cost<=m0.cost+40){q=qa;m0=ma}}
+ if(!m0.h&&(!m0.x||!rich)){q.rough=!rich&&all.length>0&&measureX(q.d,all)>0;return q}
+ const path=wp=>geo0(a,b,wp.length?wp:[{x:(ca0.x+cb0.x)/2,y:(ca0.y+cb0.y)/2}],ca,true),cost=wp=>{const g=path(wp);return{g,...measure(g.d)}};
+ const along=pnt=>{const dx=cb0.x-ca0.x,dy=cb0.y-ca0.y;return((pnt.x-ca0.x)*dx+(pnt.y-ca0.y)*dy)/(dx*dx+dy*dy||1)};
+ /* beam search: from the best paths, try going round each table in the way (a table crossed, or an end of an edge
+    crossed) by one corner or two; a bounded number of paths is measured */
+ const BEAM=2,MAX_EVAL=rich?150:40,seen=new Set();let beam=[{wp:[],e:{g:q,...m0}}],best=beam[0].e,bw=null,wp,evals=0;
+ for(let it=0;it<6&&beam.length&&evals<MAX_EVAL;it++){
+  if(rich&&performance.now()>ROUTE_END){rich=false;if(!best.h)break}
+  const next=[];
+  for(const st of beam){const e=st.e;if(!(e.h||e.x)||!e.rs.length)continue;
+   for(const r of e.rs){const at=along({x:(r.x0+r.x1)/2,y:(r.y0+r.y1)/2}),k=st.wp.filter(w=>along(w)<at).length;
+    const C=[{x:r.x0-M,y:r.y0-M},{x:r.x1+M,y:r.y0-M},{x:r.x1+M,y:r.y1+M},{x:r.x0-M,y:r.y1+M}],cand=C.map(x=>[x]);
+    for(let i=0;i<4;i++){const u=C[i],w=C[(i+1)%4];cand.push([u,w],[w,u])}
+    for(const cs of cand){const t=[...st.wp.slice(0,k),...cs,...st.wp.slice(k)],key=t.map(p=>(p.x|0)+','+(p.y|0)).join(' ');if(seen.has(key))continue;seen.add(key);
+     if(++evals>MAX_EVAL)break;const n=cost(t);next.push({wp:t,e:n});if(n.cost<best.cost){best=n;bw=t}}}}
+  beam=next.sort((x,y)=>x.e.cost-y.e.cost).slice(0,BEAM)}
+ /* still crossing something: shortest path over the corners of the tables around (Dijkstra), a step costing its length
+    plus W_TABLE per table and W_CROSS per edge it crosses; only within the budget */
+ if((best.h||best.x)&&rich&&performance.now()<=ROUTE_END){
+  const pad=220,reg={x0:Math.min(a.x,b.x)-pad,y0:Math.min(a.y,b.y)-pad,x1:Math.max(a.x+a.w,b.x+b.w)+pad,y1:Math.max(a.y+a.h,b.y+b.h)+pad};
+  const rin=obs.filter(r=>bbMeet(r,reg)),V=[ca0,cb0],ein=oth.filter(o=>bbMeet(o.bb,reg));
+  for(const r of rin)for(const p of [{x:r.x0-M,y:r.y0-M},{x:r.x1+M,y:r.y0-M},{x:r.x1+M,y:r.y1+M},{x:r.x0-M,y:r.y1+M}])if(!rin.some(o=>o!==r&&p.x>o.x0-T&&p.x<o.x1+T&&p.y>o.y0-T&&p.y<o.y1+T))V.push(p);
+  if(V.length<=60){
+   const w=(p,u)=>{let c=Math.hypot(u.x-p.x,u.y-p.y);const sb={x0:Math.min(p.x,u.x),y0:Math.min(p.y,u.y),x1:Math.max(p.x,u.x),y1:Math.max(p.y,u.y)};
+    for(const r of rin)if(bbMeet({x0:r.x0-T,y0:r.y0-T,x1:r.x1+T,y1:r.y1+T},sb)&&segHits(p,u,r,r.t))c+=W_TABLE;
+    for(const o of ein){if(!bbMeet(o.bb,sb)||o.z&&(inZ(p,o.z)||inZ(u,o.z)))continue;for(let j=1;j<o.ps.length;j++)if(segX(p,u,o.ps[j-1],o.ps[j])){c+=W_CROSS;break}}return c};
+   const n=V.length,dist=new Array(n).fill(1/0),prev=new Array(n).fill(-1),done=new Array(n).fill(false);dist[0]=0;
+   for(;;){let i=-1;for(let j=0;j<n;j++)if(!done[j]&&dist[j]<1/0&&(i<0||dist[j]<dist[i]))i=j;if(i<0||i===1)break;done[i]=true;
+    for(let j=1;j<n;j++){if(done[j])continue;const d=dist[i]+w(V[i],V[j]);if(d<dist[j]){dist[j]=d;prev[j]=i}}}
+   if(prev[1]>=0){const t=[];for(let j=prev[1];j>0;j=prev[j])t.unshift(V[j]);if(t.length){const e=cost(t);if(e.cost<best.cost){best=e;bw=t}}}}}
+ if(bw){/* drop the waypoints that do not help */
+  wp=bw;for(let i=wp.length-1;i>=0&&wp.length>1;i--){const t=wp.filter((_,j)=>j!==i),e=cost(t);if(e.cost<=best.cost*1.01){wp=t;best=e}}}
+ const g=bw?best.g:q;g.rough=!rich&&all.length>0&&measureX(g.d,all)>0;return g}
+/* edges crossed by a path, counted with no search (to know whether a path drawn in a hurry is worth refining) */
+function measureX(d,oth){const ps=cubicPts(d,6),bb=bbOf(ps);let x=0;const inZ=(p,z)=>p.x>z.x0&&p.x<z.x1&&p.y>z.y0&&p.y<z.y1;
+ for(const o of oth){if(!bbMeet(o.bb,bb))continue;for(let i=1;i<ps.length;i++){const p=ps[i-1],u=ps[i];if(o.z&&(inZ(p,o.z)||inZ(u,o.z)))continue;
+  for(let j=1;j<o.ps.length;j++)if(segX(p,u,o.ps[j-1],o.ps[j]))return 1}}return x}
 const EG=new Map(),SG=new Map(),SL=new Map();
 const within=(s,sc)=>{for(;s;s=s.parent)if(s===sc)return true;return false};
 const bbox=vs=>({x0:Math.min(...vs.map(v=>v.x)),y0:Math.min(...vs.map(v=>v.y)),x1:Math.max(...vs.map(v=>v.x+v.w)),y1:Math.max(...vs.map(v=>v.y+v.h))});
-function label(g,x,y,txt,fill,onClick){const gl=el('g',{class:'gl'+(onClick?' click':'')},g);el('rect',{x,y:y-7,width:txt.length*6.1+12,height:14,rx:3,fill},gl);el('text',{x:x+6,y:y+3.5},gl).textContent=txt;
+let LABELS=[];
+function label(g,x,y,txt,fill,onClick){LABELS.push({v:null,x0:x,y0:y-7,x1:x+txt.length*6.1+12,y1:y+7});const gl=el('g',{class:'gl'+(onClick?' click':'')},g);el('rect',{x,y:y-7,width:txt.length*6.1+12,height:14,rx:3,fill},gl);el('text',{x:x+6,y:y+3.5},gl).textContent=txt;
  if(onClick){gl.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});gl.addEventListener('pointerdown',ev=>ev.stopPropagation())}return gl}
 let ERECS=[];
 function drawEdge(va,vb,J,optA,optB,onClick,route,ca){const g=el('g',{class:'edge'},vp),r={g,va,vb,J,optA,optB,route,ca};ERECS.push(r);paintEdge(r);
  g.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});return g}
-function paintEdge({g,va,vb,J,optA,optB,route,ca}){g.innerHTML='';
- const still=v=>v.x===v.bx&&v.y===v.by,C=MODE==='condensed',T=TYPES[J.type]||TYPES.INNER,col=`var(${T[1]})`,q=geo(va,vb,route&&still(va)&&still(vb)?route:null,ca);
+const still=v=>v.x===v.bx&&v.y===v.by,movedEdge=r=>!still(r.va)||!still(r.vb);
+function paintEdge(rec){const{g,va,vb,J,optA,optB,route,ca}=rec;
+ /* an edge of a table moved by hand also avoids crossing the other edges; the others keep their automatic path */
+ const others=movedEdge(rec)?ERECS.filter(r=>r!==rec&&r.poly).map(r=>r.poly):null;
+ const C=MODE==='condensed',T=TYPES[J.type]||TYPES.INNER,col=`var(${T[1]})`,q=geo(va,vb,route&&still(va)&&still(vb)?route:null,ca,others,route);
+ rec.rough=!!q.rough;if(rec.d===q.d)return;rec.d=q.d;const ps=cubicPts(q.d,6);rec.poly={ps,bb:bbOf(ps),va,vb};g.innerHTML='';
  el('path',{class:'vis',d:q.d,stroke:col,'stroke-dasharray':T[2]},g);
  if(optA)el('circle',{cx:q.x1,cy:q.y1,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
  if(optB)el('circle',{cx:q.x2,cy:q.y2,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
@@ -966,8 +1050,8 @@ function paintEdge({g,va,vb,J,optA,optB,route,ca}){g.innerHTML='';
 function rerender(anchorKey){const a=!AUTO&&anchorKey&&VIS.find(v=>v.key===anchorKey),bx=a&&a.x*view.s+view.x,by=a&&a.y*view.s+view.y;render(false);
  if(a){const b=VIS.find(v=>v.key===anchorKey);if(b){view.x+=bx-(b.x*view.s+view.x);view.y+=by-(b.y*view.s+view.y);applyView()}}if(sel)select(sel,'keep')}
 function render(refit){
- const C=MODE==='condensed',D=DIM();layout();vp.innerHTML='';EG.clear();SG.clear();SL.clear();ERECS=[];
- VIS.forEach(v=>{v.bx=v.x;v.by=v.y;const o=offs()[v.key];if(o){v.x+=o.dx;v.y+=o.dy}});
+ OBS=null;LABELS=[];ROUTE_END=0;clearTimeout(refineTimer);const C=MODE==='condensed',D=DIM();layout();vp.innerHTML='';EG.clear();SG.clear();SL.clear();ERECS=[];
+ VIS.forEach(v=>{v.bx=v.x;v.by=v.y;v.g=true;const o=offs()[v.key];if(o){v.x+=o.dx;v.y+=o.dy}});
  svg.classList.toggle('cond',C);
  $('empty').style.display=A.nodes.length?'none':'grid';
  for(const sc of A.scopes){if(sc.kind==='main')continue;
@@ -987,6 +1071,7 @@ function render(refit){
  for(const e of A.edges){if(!e.a.v||!e.b.v)continue;(EG.get(e.J)||EG.set(e.J,[]).get(e.J)).push(drawEdge(e.a.v,e.b.v,e.J,e.optA,e.optB,()=>select({kind:'join',J:e.J},'graph'),C?null:ROUTES.get(e),!C&&ECHILD.get(e)===e.a.v))}
  for(const v of VIS){if(!v.P)continue;const P=v.P,e=edgeOf(P.parent,P.members[0]);if(!e||!P.parent.v)continue;const fwd=e.a===P.parent;
   P.eg=drawEdge(P.parent.v,v,e.J,fwd?e.optA:e.optB,fwd?e.optB:e.optA,()=>select({kind:'pat',P},'graph'))}
+ ROUTE_END=performance.now()+150;ERECS.filter(r=>!movedEdge(r)).forEach(paintEdge);ERECS.filter(movedEdge).forEach(paintEdge);ROUTE_END=1/0;refineSoon();
  for(const v of VIS){
   const n=v.n,R=n?role(n):role(v.P.members[0]),c=`var(${ROLE[R][0]})`,g=el('g',{class:'node'+(v.P?' pat':''),transform:`translate(${v.x},${v.y})`},vp);v.g=g;
   const rx=C?5:7,o=C?2.5:3;
@@ -1019,14 +1104,26 @@ function fit(clamp){if(!A)return;const b=bounds(),W=gw.clientWidth||600,Hh=gw.cl
 function zoomAt(f,px,py){const s=Math.min(3,Math.max(.12,view.s*f));view.x=px-(px-view.x)*(s/view.s);view.y=py-(py-view.y)*(s/view.s);view.s=s;applyView()}
 gw.addEventListener('wheel',ev=>{ev.preventDefault();setAuto(false);const r=gw.getBoundingClientRect();zoomAt(Math.exp(-ev.deltaY*.0015),ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
 let dragged=false,drag=null,ndrag=null;
+/* While tables are dragged, their edges are hidden and nothing is routed; the drop routes every edge again (render). */
+const REFINE_EVERY=30,SNAP=10;
+/* edges drawn within the drop budget without the search for crossings (rough) are refined afterwards: REFINE_MS of work
+   every REFINE_EVERY ms, until none is left or a drag starts */
+const REFINE_MS=20;let refineTimer=0;
+function refineSoon(){clearTimeout(refineTimer);if(ERECS.some(r=>r.rough))refineTimer=setTimeout(refine,REFINE_EVERY)}
+function refine(){refineTimer=0;if(ndrag&&ndrag.moved)return;const end=performance.now()+REFINE_MS;let left=false;
+ for(const r of ERECS){if(!r.rough||r.tries>3)continue;if(performance.now()>end){left=true;break}ROUTE_END=end;r.tries=(r.tries||0)+1;paintEdge(r)}
+ ROUTE_END=1/0;if(left||ERECS.some(r=>r.rough&&!(r.tries>3)))refineTimer=setTimeout(refine,REFINE_EVERY)}
 function setAuto(on){if(AUTO===on)return;AUTO=on;$('fit').setAttribute('aria-pressed',on);try{localStorage.setItem('tsql-viz-auto',on?'1':'0')}catch(_){}if(on)fit()}
 gw.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;drag={x:ev.clientX,y:ev.clientY,vx:view.x,vy:view.y};dragged=false});
 window.addEventListener('pointermove',ev=>{
- if(ndrag){const sx=ev.clientX-ndrag.x,sy=ev.clientY-ndrag.y;if(!ndrag.moved&&Math.hypot(sx,sy)>4){ndrag.moved=dragged=true;gw.classList.add('drag')}
-  if(ndrag.moved){const S=new Set(ndrag.set);ndrag.start.forEach(o=>{o.u.x=o.x+sx/view.s;o.u.y=o.y+sy/view.s;o.u.g.setAttribute('transform',`translate(${o.u.x},${o.u.y})`)});ERECS.forEach(r=>{if(S.has(r.va)||S.has(r.vb))paintEdge(r)})}return}
+ if(ndrag){const sx=ev.clientX-ndrag.x,sy=ev.clientY-ndrag.y;if(!ndrag.moved&&Math.hypot(sx,sy)>4){ndrag.moved=dragged=true;gw.classList.add('drag');clearTimeout(refineTimer);
+   const S=new Set(ndrag.set);ERECS.forEach(r=>{if(S.has(r.va)||S.has(r.vb))r.g.style.display='none'})}
+  if(ndrag.moved){/* the grabbed table snaps to its automatic place within SNAP screen pixels (the tables moved with it follow) */
+   let dx=sx/view.s,dy=sy/view.s;const o0=ndrag.start[0];if(Math.hypot(o0.x+dx-o0.u.bx,o0.y+dy-o0.u.by)*view.s<SNAP){dx=o0.u.bx-o0.x;dy=o0.u.by-o0.y}
+   ndrag.start.forEach(o=>{o.u.x=o.x+dx;o.u.y=o.y+dy;o.u.g.setAttribute('transform',`translate(${o.u.x},${o.u.y})`)})}return}
  if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(!dragged&&Math.hypot(dx,dy)>4){dragged=true;gw.classList.add('drag');setAuto(false)}if(dragged){view.x=drag.vx+dx;view.y=drag.vy+dy;applyView()}});
 window.addEventListener('pointerup',()=>{
- if(ndrag){const d=ndrag;ndrag=null;if(d.moved){d.set.forEach(u=>{offs()[u.key]={dx:u.x-u.bx,dy:u.y-u.by}});saveOff();render(false);if(sel)select(sel,'keep')}}
+ if(ndrag){const d=ndrag;ndrag=null;if(d.moved){d.set.forEach(u=>{if(u.x===u.bx&&u.y===u.by)delete offs()[u.key];else offs()[u.key]={dx:u.x-u.bx,dy:u.y-u.by}});saveOff();render(false);if(sel)select(sel,'keep')}}
  drag=null;gw.classList.remove('drag');setTimeout(()=>dragged=false,0)});
 svg.addEventListener('click',()=>{if(!dragged&&A)select(null)});
 $('fit').onclick=()=>{if(AUTO)setAuto(false);else setAuto(true)};$('zin').onclick=()=>{setAuto(false);zoomAt(1.25,gw.clientWidth/2,gw.clientHeight/2)};$('zout').onclick=()=>{setAuto(false);zoomAt(.8,gw.clientWidth/2,gw.clientHeight/2)};
@@ -1163,7 +1260,7 @@ split.addEventListener('keydown',ev=>{if(ev.key!=='ArrowLeft'&&ev.key!=='ArrowRi
 new ResizeObserver(()=>{if(A&&AUTO)fit()}).observe(gw);
 {const hs=$('hsplit'),it=$('infotog'),lf=$('left');
  const setHid=on=>{lf.classList.toggle('infohid',on);it.textContent=on?'Show details':'Hide details';try{localStorage.setItem('tsql-viz-infohid',on?'1':'0')}catch(_){}};
- try{const hh=localStorage.getItem('tsql-viz-infoh');if(hh)info.style.height=hh;if(localStorage.getItem('tsql-viz-infohid')==='1')setHid(true)}catch(_){}
+ try{const hh=localStorage.getItem('tsql-viz-infoh');if(hh)info.style.height=hh;if(localStorage.getItem('tsql-viz-infohid')!=='0')setHid(true)}catch(_){}
  it.addEventListener('click',()=>setHid(!lf.classList.contains('infohid')));
  it.addEventListener('pointerdown',ev=>ev.stopPropagation());
  hs.addEventListener('pointerdown',ev=>{if(lf.classList.contains('infohid'))return;hs.setPointerCapture(ev.pointerId);

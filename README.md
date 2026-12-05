@@ -116,7 +116,7 @@ The *Help* dialog plays `Demo/video/sql-visualizer-demo.mp4`, tracked in the rep
 
 ## License
 
-[MIT](LICENSE), with one added condition: any copy or modified version, and any product, page or service that includes this tool, must show the credit **arpe.io** with a working link to <https://arpe.io> in its interface, where users can see it, as this page does (next to the logo, or in the help or "about" screen). Embedding the GitHub Pages page in a frame meets it, since the page shows the credit itself.
+[MIT](LICENSE), © Architecture & Performance (A&P), with one added condition: any copy or modified version, and any product, page or service that includes this tool, must show the credit **arpe.io** with a working link to <https://arpe.io> in its interface, where users can see it, as this page does (next to the logo, or in the help or "about" screen). Embedding the GitHub Pages page in a frame meets it, since the page shows the credit itself.
 
 ## Repository layout
 

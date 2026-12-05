@@ -92,24 +92,6 @@ test('formatter keeps every token and is idempotent', () => {
   assert.equal(formatSQL(f), f);
 });
 
-// Built-in samples: index.html embeds a copy of Demo/SQLVizDemo.json.
-const demoFile = JSON.parse(readFileSync(join(here, '..', 'Demo', 'SQLVizDemo.json'), 'utf8'));
-
-test('embedded samples match Demo/SQLVizDemo.json', () => {
-  const e = html.match(/<script type="application\/json" id="demo">([\s\S]*?)<\/script>/);
-  assert.ok(e, 'demo block not found in index.html');
-  assert.deepEqual(JSON.parse(e[1]), demoFile);
-});
-
-test('every sample query is read without error', () => {
-  assert.ok(demoFile.tabs.length > 0);
-  for (const t of demoFile.tabs) {
-    const A = analyse(t.query);
-    assert.ok(A.nodes.length > 1, `${t.name}: no join found`);
-    assert.equal(tokens(formatSQL(t.query)), tokens(t.query), `${t.name}: Format changed a token`);
-  }
-});
-
 test('a CTE records where its name is written', () => {
   const q = 'WITH OrderTotals AS (SELECT o.id FROM Orders o) SELECT t.id FROM OrderTotals AS t';
   const sc = analyse(q).scopes.find((s) => s.kind === 'cte');
@@ -140,4 +122,12 @@ test('joins without a condition do not indent the joins after them', () => {
   const f = formatSQL('SELECT a.x FROM A a CROSS JOIN B b CROSS APPLY dbo.f(b.id) f INNER JOIN C c ON c.id = b.id');
   assert.match(f, /\nCROSS APPLY dbo\.f\(b\.id\) f\nINNER JOIN C c\n    ON c\.id = b\.id\n/);
   assert.match(formatSQL('SELECT TOP 5 WITH TIES a.x FROM A a ORDER BY a.x'), /TOP 5 WITH TIES a\.x\nFROM/);
+});
+
+test('a comma join linked through a later table is not a Cartesian product', () => {
+  const A = analyse('SELECT p.x FROM part p, supplier s, lineitem l WHERE p.id = l.pid AND s.id = l.sid');
+  assert.ok(!A.joins.some((J) => J.cartesian));
+  assert.doesNotMatch(A.ins.map((i) => i.text).join(' '), /Cartesian/);
+  const B = analyse('SELECT p.x FROM part p, supplier s, lineitem l WHERE p.id = l.pid');
+  assert.deepEqual(B.joins.filter((J) => J.cartesian).length, 1, 'supplier is linked to nothing');
 });

@@ -70,11 +70,11 @@ As built: profiles are made by `dialect({...})` in the parser block, with featur
 | `USING (a, b)` (as built) | the left table holding the columns is not written: the one named after them (`customers` for `customer_id`), else one whose column of that name is written elsewhere (`o.customer_id`), else the first table. The join's panel says it is a guess |
 | MySQL `JOIN` without `ON` (as built) | a CROSS join, read left to right as MySQL does: `a JOIN b JOIN c ON …` is `(a JOIN b) JOIN c ON …` unless both ON clauses are written |
 
-### 2.3 Tabs and files (done, except the samples)
+### 2.3 Tabs and files (done)
 
 - Dialect **per tab**, with the global choice as the default for new tabs: a script file is usually written for one engine, and two tabs can hold queries for two engines. Saved files get `tabs[i].dialect`, and the top-level `dialect` stays as the default for files with no per-tab value.
 - A file saved for a dialect that isn't ready yet opens as T-SQL, with a toast (already done).
-- `Sample` loads a sample written for the selected dialect. **Not done**: the samples are T-SQL and open as T-SQL tabs, whatever the dialect chosen.
+- `Sample` loads a sample written for the selected dialect. As built: one set per dialect (`Demo/samples/<dialect>.json`, embedded by `Demo/embed-samples.mjs`), the same six sources in each (CTE, TPC-H Q8, TPC-DS Q72, EF Core, DSS, INDUS); the menu shows the set of the current tab's dialect, with chips to show another.
 
 ### 2.4 Help when the dialect is wrong (done)
 
@@ -92,7 +92,7 @@ As built: the signs (`SIGNS` in `index.html`) are tried in order and a dialect i
 | 3 ✅ | **MySQL / MariaDB** | S | Mostly tokenizer: backticks, `#`, `"` strings, `LIMIT a, b`, index hints |
 | 4 (DuckDB ✅) | **DuckDB**, **Snowflake**, **Databricks SQL**, **BigQuery** | M | Mostly PostgreSQL rules plus `QUALIFY`, `SEMI` / `ANTI` / `ASOF`, arrays, time travel |
 | 5 | **IBM Db2**, **SAP HANA**, **Teradata**, **ClickHouse** | M | Fewer users; Teradata (`SEL`, `SAMPLE`, `QUALIFY`) and ClickHouse (`ARRAY JOIN`, `ANY` / `GLOBAL`) need their own rules |
-| 6 (✅ but samples) | Per-tab dialect, dialect samples, the "looks like …" hint | S | Worth it once at least two dialects work |
+| 6 ✅ | Per-tab dialect, dialect samples, the "looks like …" hint | S | Worth it once at least two dialects work |
 
 A card switches from *Planned* to *Available* (`ready: true`) only when its step is done.
 
@@ -106,7 +106,7 @@ A card switches from *Planned* to *Available* (`ready: true`) only when its step
   - `formatSQL` keeps every token (the existing check) and running it twice gives the same text.
 - T-SQL tests run against the T-SQL profile and stay unchanged: they guard against regressions from the refactor.
 
-As built: `tests/dialects/helpers.mjs` loads the parser block; `tests/dialects/tpch.mjs` holds the 22 TPC-H queries once, in ANSI SQL, and adapts them to each dialect (row limit, intervals, `SUBSTR`, aliases without `AS` for Oracle). TPC-H writes its columns without table names, so for those queries the tests check that the text is read in full, the tables found and their number, and Format, not the links. TPC-DS is not in the corpus yet. The refactor was also checked by comparing, before and after, the tokens, tables, joins and insights the T-SQL parser gives for the samples and the test queries: they are the same. The formatter changed on purpose in two places: joins with no condition (`CROSS JOIN`, `APPLY`) no longer indent the joins after them, and `TOP n WITH TIES` stays on one line.
+As built: `tests/dialects/helpers.mjs` loads the parser block; `tests/dialects/tpch.mjs` holds the 22 TPC-H queries once, in ANSI SQL, and adapts them to each dialect (row limit, intervals, `SUBSTR`, aliases without `AS` for Oracle). TPC-H writes its columns without table names, so for those queries the tests check that the text is read in full, the tables found and their number, and Format, not the links. TPC-DS is not in the corpus yet, except Q72, one of the samples (checked in every dialect by `tests/samples.test.mjs`; the DuckDB samples were also checked with DuckDB 1.5: they parse, and TPC-H Q8 and TPC-DS Q72 bind to the benchmark tables). The refactor was also checked by comparing, before and after, the tokens, tables, joins and insights the T-SQL parser gives for the samples and the test queries: they are the same. The formatter changed on purpose in two places: joins with no condition (`CROSS JOIN`, `APPLY`) no longer indent the joins after them, and `TOP n WITH TIES` stays on one line.
 
 ## 5. Open questions
 

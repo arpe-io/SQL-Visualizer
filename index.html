@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+<!--
+  Arpe SQL Visualizer, (c) 2026 arpe.io (Romain Ferraton): https://github.com/arpe-io/SQL-Visualizer
+  MIT License with an attribution condition (see LICENSE): any copy, modified version, or page or
+  service that includes it must show the credit "arpe.io" with a working link to https://arpe.io.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -111,7 +116,7 @@ svg.active .grp.sel,svg.active .grp.nb{opacity:1}
 .errbox{border-left:4px solid var(--red);padding:6px 10px;background:light-dark(#fff1f2,#2a1215);margin-bottom:8px}
 </style>
 <header>
- <a class="brand" href="https://arpe.io" target="_blank" rel="noopener" title="arpe.io: Architecture & Performance"><img alt="arpe.io" width="101" height="80" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGUAAABQCAMAAAA3FUvjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAMAUExURQAAAP7+/v///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIcYS00AAAEAdFJOU////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wBT9wclAAAACXBIWXMAAA7DAAAOwwHHb6hkAAAAGXRFWHRTb2Z0d2FyZQBwYWludC5uZXQgNC4wLjE51NayZAAAAW9JREFUaEPtltGOwyAMBO/y//+cYndTbAoYgskdEvNULd6MXDWoP+cTbEsv29JLg+X3AwKRxIxARBzqwLRQ4wLRGZMjHCMM6FwcWBZRzFoC8WlJHg8Mi+4hTNKoKeWWBfMAobclqSFd0nI8YklaK1vE+xgq8jULnxETKhcHjRZMM8g+ICbi0wJDFvUkIvu0QK+lusoUy9cqbhbMMtMs9VWWsijJMxZkkoUs6qaYZ8EkkZO4WAq3ocDFgsE3CBXeluwqHhb7C3OxYI5BluBsya/iYJGSwirOlsIqq1haJItYzIuSGbZgiChK/toiQJSzNNwuRMmSJWNBl0GWwdOC1QEmmDGLkiRghNkWUJMsZqlKtoXQFn0df4EpZsSCHmF0/7ul8TpmBiyoMchK+Fis6m1Lzyp3LeGXihZhNm9ZwuuBzps5Fu1oKC5jsXvboiwNEo9dENYYtZT/50vuWS6avq4AxhlEZS7LXLall23p4zxfvdFJ1tQQTnMAAAAASUVORK5CYII="></a>
+ <a class="brand" href="https://arpe.io/?utm_source=sql-visualizer&amp;utm_medium=referral&amp;utm_campaign=header-logo" target="_blank" rel="noopener" title="arpe.io: Fast export or import your data, on-premise or in the cloud"><span class="vh">arpe.io: Fast export or import your data, on-premise or in the cloud</span><img alt="" width="101" height="80" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGUAAABQCAMAAAA3FUvjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAMAUExURQAAAP7+/v///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIcYS00AAAEAdFJOU////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wBT9wclAAAACXBIWXMAAA7DAAAOwwHHb6hkAAAAGXRFWHRTb2Z0d2FyZQBwYWludC5uZXQgNC4wLjE51NayZAAAAW9JREFUaEPtltGOwyAMBO/y//+cYndTbAoYgskdEvNULd6MXDWoP+cTbEsv29JLg+X3AwKRxIxARBzqwLRQ4wLRGZMjHCMM6FwcWBZRzFoC8WlJHg8Mi+4hTNKoKeWWBfMAobclqSFd0nI8YklaK1vE+xgq8jULnxETKhcHjRZMM8g+ICbi0wJDFvUkIvu0QK+lusoUy9cqbhbMMtMs9VWWsijJMxZkkoUs6qaYZ8EkkZO4WAq3ocDFgsE3CBXeluwqHhb7C3OxYI5BluBsya/iYJGSwirOlsIqq1haJItYzIuSGbZgiChK/toiQJSzNNwuRMmSJWNBl0GWwdOC1QEmmDGLkiRghNkWUJMsZqlKtoXQFn0df4EpZsSCHmF0/7ul8TpmBiyoMchK+Fis6m1Lzyp3LeGXihZhNm9ZwuuBzps5Fu1oKC5jsXvboiwNEo9dENYYtZT/50vuWS6avq4AxhlEZS7LXLall23p4zxfvdFJ1tQQTnMAAAAASUVORK5CYII="></a>
  <h1>Arpe - SQL Visualizer</h1>
  <span class="lock">● Runs only in your browser — nothing is sent anywhere</span>
  <p>Edit or paste a query on the right: the graph is rebuilt as you type. Click a table or a join to light up its code; click the code to find it in the graph.</p>
@@ -197,6 +202,8 @@ svg.active .grp.sel,svg.active .grp.nb{opacity:1}
 .dlg .opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer;font-size:14.5px}
 .dlg .opt:has(input:checked){border-color:var(--ink)}.dlg .opt input{width:18px;height:18px;accent-color:var(--red)}
 .mut{color:var(--muted)}
+/* text for screen readers and search engines, not drawn */
+.vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .dlg .fn{display:grid;gap:4px;font-size:13px;color:var(--muted);margin-top:12px}
 .dlg .fn input{font:16px var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .dlg .fn input:focus{outline:2px solid var(--red);outline-offset:-1px}
@@ -250,8 +257,8 @@ svg.stale #vp{pointer-events:none;opacity:.45}
   <li><i>Dialect</i> chooses how the current tab is read; <i>Samples</i> opens example queries for each dialect; <i>Save…</i> / <i>Open…</i> keep your tabs in a file.</li>
   <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo, <kbd>F2</kbd> renames a tab, <kbd>Esc</kbd> clears the selection.</li>
  </ul>
- <p class="by">Made by Romain Ferraton, <a href="https://arpe.io" target="_blank" rel="noopener">arpe.io</a></p>
- <div class="links"><a href="https://www.linkedin.com/in/romainferraton/" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/arpe-io/SQL-Visualizer" target="_blank" rel="noopener">Source code on GitHub</a><a href="https://github.com/arpe-io/SQL-Visualizer/issues" target="_blank" rel="noopener">Report an issue</a></div>
+ <p class="by">Made by Romain Ferraton, <a href="https://arpe.io/?utm_source=sql-visualizer&amp;utm_medium=referral&amp;utm_campaign=help" target="_blank" rel="noopener" title="Fast export or import your data, on-premise or in the cloud">arpe.io<span class="vh">: Fast export or import your data, on-premise or in the cloud</span></a>. arpe.io also makes FastBCP and FastTransfer: fast export or import of your data, on-premise or in the cloud.</p>
+ <div class="links"><a href="https://www.linkedin.com/in/romainferraton/" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/arpe-io/SQL-Visualizer" target="_blank" rel="noopener">Source code on GitHub</a><a href="https://github.com/arpe-io/SQL-Visualizer/issues" target="_blank" rel="noopener">Report an issue</a><a href="https://github.com/arpe-io/SQL-Visualizer/blob/main/LICENSE" target="_blank" rel="noopener">MIT license, with attribution</a></div>
  <div class="acts"><span class="sp"></span><button class="btn pri" id="hclose">Close</button></div>
 </div></div>
 <div id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt">
@@ -2344,7 +2351,7 @@ function setDialect(id){if(!isReady(id))return;DEF_DIALECT=id;try{localStorage.s
 
 /* ---- help: what the tool does, the demo video, version and credits.
    The video (Demo/video/sql-visualizer-demo.mp4, next to this page) is only fetched once the help is opened ---- */
-const APP_VERSION='1.1.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
+const APP_VERSION='1.1.1',VIDEO='Demo/video/sql-visualizer-demo.mp4';
 {const dlg=$('help'),v=$('hvid'),btn=$('helpb');let back=null;
  $('hver').textContent='version '+APP_VERSION;$('hvlink').href=VIDEO;
  const open=()=>{back=document.activeElement;if(!v.getAttribute('src')){v.preload='metadata';v.src=VIDEO}dlg.hidden=false;$('hclose').focus()};

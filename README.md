@@ -114,10 +114,15 @@ The *Help* dialog plays `Demo/video/sql-visualizer-demo.mp4`, tracked in the rep
 
 `APP_VERSION` in `index.html` is shown in the *Help* dialog. Raise it with each change that reaches `main`.
 
+## License
+
+[MIT](LICENSE), with one added condition: any copy or modified version, and any product, page or service that includes this tool, must show the credit **arpe.io** with a working link to <https://arpe.io> in its interface, where users can see it, as this page does (next to the logo, or in the help or "about" screen). Embedding the GitHub Pages page in a frame meets it, since the page shows the credit itself.
+
 ## Repository layout
 
 ```
 index.html                 the application (HTML + CSS + JS, no dependencies)
+LICENSE                    MIT, with an attribution condition (credit and link to arpe.io)
 docs/dialects-plan.md      plan and status of the SQL dialects
 Demo/samples/<dialect>.json  the built-in samples, saved with Save…; index.html embeds a copy of each
 Demo/embed-samples.mjs     copies the sample files into index.html

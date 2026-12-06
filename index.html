@@ -70,7 +70,15 @@ main{flex:1;display:flex;min-height:0}
 .node .t3{font-size:11px;font-weight:600}
 .node .t3.no{fill:var(--muted);font-weight:400;font-style:italic}
 .node:hover .box,.node.hov .box{stroke-width:2.8}
-.node.sel .box{stroke-width:3.4;filter:drop-shadow(0 3px 6px rgba(0,0,0,.28))}
+.node .halo,.node .mko{fill:none;pointer-events:none;display:none}
+/* the selected table stands out: thicker border, fill tinted with its role colour, halo; the tables and edges linked to it stay lit, more quietly */
+.node.sel .box{stroke-width:3.6;fill:color-mix(in srgb,var(--rc) 16%,var(--card));filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+.node.sel .halo{display:inline;stroke:var(--rc);stroke-width:5;stroke-opacity:.4}
+svg.active .node.nb:not(.sel){opacity:.72}
+svg.active .edge.nb:not(.sel){opacity:.6}
+/* tables marked with Ctrl (rectangle or click): dragging one moves them all */
+.node.mk .mko{display:inline;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 3}
+.mq{fill:color-mix(in srgb,var(--ink) 7%,transparent);stroke:var(--ink);stroke-width:1;stroke-dasharray:4 3;pointer-events:none}
 .edge .vis{fill:none;stroke-width:1.8}
 .edge .hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
 .edge:hover .vis,.edge.hov .vis{stroke-width:3.4}
@@ -91,9 +99,12 @@ svg.cond .node .t1{font-size:12px}svg.cond .node .t3{font-size:10.5px}svg.cond .
 @media(max-width:1100px){.hint{display:none}}
 .grp .gl rect{stroke:none}
 .grp .gl text{font-size:10.5px;font-weight:700;fill:#fff}
-svg.active .grp.sel,svg.active .grp.nb{opacity:1}
+svg.active .grp.sel{opacity:1}svg.active .grp.nb{opacity:.7}
 .grp.sel>rect{stroke-width:2.6;stroke-dasharray:none;fill:var(--der);fill-opacity:.07}
 .grp.nb>rect{stroke-width:2}
+/* a frame (CTE, derived table, subquery, branch) is grabbed by its border or its label to move it with everything in it */
+.grp>rect.fh{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:move}
+.grp .gl:not(.click){cursor:move}
 .grp.sel .gl rect{stroke:var(--ink);stroke-width:1.5}
 #empty{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);text-align:center;padding:20px}
 #info{padding:4px 16px 14px;height:30%;flex:none;min-height:60px;overflow:auto;font-size:14px}
@@ -141,7 +152,7 @@ svg.active .grp.sel,svg.active .grp.nb{opacity:1}
    <span class="lg"><i class="dot" style="color:var(--sub)"></i>subquery</span>
    <span class="lg"><i class="dot" style="color:var(--der)"></i>CTE / derived</span>
   </div>
-  <div class="bar"><span class="segc" role="group" aria-label="View"><button class="btn" data-mode="condensed">Condensed</button><button class="btn" data-mode="extended">Extended</button></span><span class="segc" role="group" aria-label="Flow direction" id="orient"><button class="btn" data-or="rl" title="Flow from right to left">←</button><button class="btn" data-or="lr" title="Flow from left to right">→</button><button class="btn" data-or="tb" title="Flow from top to bottom">↓</button><button class="btn" data-or="bt" title="Flow from bottom to top">↑</button></span><button class="btn" id="xall">Expand all</button><button class="btn" id="call">Collapse all</button><button class="btn" id="fit" title="Keep the whole graph in view. Zooming or panning turns it off.">Auto-fit</button><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="rlay" title="Forget nodes moved by hand">Reset positions</button><span class="hint">Drag a table to move it (Shift: with its branch) · drag the background to pan</span><span class="sp"></span><span id="stats"></span></div>
+  <div class="bar"><span class="segc" role="group" aria-label="View"><button class="btn" data-mode="condensed">Condensed</button><button class="btn" data-mode="extended">Extended</button></span><span class="segc" role="group" aria-label="Flow direction" id="orient"><button class="btn" data-or="rl" title="Flow from right to left">←</button><button class="btn" data-or="lr" title="Flow from left to right">→</button><button class="btn" data-or="tb" title="Flow from top to bottom">↓</button><button class="btn" data-or="bt" title="Flow from bottom to top">↑</button></span><button class="btn" id="xall">Expand all</button><button class="btn" id="call">Collapse all</button><button class="btn" id="fit" title="Keep the whole graph in view. Zooming or panning turns it off.">Auto-fit</button><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="rlay" title="Forget nodes moved by hand">Reset positions</button><span class="hint">Drag a table or a frame to move it (Shift: with its branch) · Ctrl+drag: select several · drag the background to pan</span><span class="sp"></span><span id="stats"></span></div>
   <div id="gw"><svg id="g" role="img" aria-label="Join graph"><g id="vp"></g></svg><div id="empty">No tables to draw yet.</div></div>
   <div id="hsplit" role="separator" aria-orientation="horizontal" title="Drag to resize"><span class="grip"></span><button class="btn itog" id="infotog">Hide details</button></div>
   <div id="info" aria-live="polite"></div>
@@ -254,6 +265,7 @@ svg.stale #vp{pointer-events:none;opacity:.45}
   <li>Click a table, a join or a CTE label in the graph: its code lights up. Click in the query: the graph finds the table, join or CTE.</li>
   <li><kbd>↑</kbd> <kbd>↓</kbd> above the query step through the highlighted lines; <i>Show details</i> explains the selection and what is worth knowing.</li>
   <li>Drag a table to move it (<kbd>Shift</kbd>: with its branch), drag the background to pan, use the wheel or pinch to zoom.</li>
+  <li><kbd>Ctrl</kbd>+drag draws a rectangle that selects several tables, <kbd>Ctrl</kbd>+click adds or removes one: they then move together. Drag the border or the label of a CTE, derived table or subquery to move it whole.</li>
   <li><i>Dialect</i> chooses how the current tab is read; <i>Samples</i> opens example queries for each dialect; <i>Save…</i> / <i>Open…</i> keep your tabs in a file.</li>
   <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo, <kbd>F2</kbd> renames a tab, <kbd>Esc</kbd> clears the selection.</li>
  </ul>
@@ -1902,6 +1914,9 @@ function geo(a,b,pts,ca,others,auto){
     margin (t), since the edge must still reach that end */
  const meet=(r,v,m)=>r.x0-m<v.x+v.w&&v.x<r.x1+m&&r.y0-m<v.y+v.h&&v.y<r.y1+m;
  const obs=[...obstacles(),...(others?LABELS:[])].filter(r=>r.v!==a&&r.v!==b&&!meet(r,a,0)&&!meet(r,b,0)).map(r=>({...r,t:meet(r,a,M)||meet(r,b,M)?-1:T}));
+ /* the two tables of the edge are obstacles too, shrunk by 3 px: the edge ends on their border but never runs across them
+    (a detour that comes back beside a table and then enters it by the top would hide its own label under that table) */
+ for(const v of [a,b])obs.push({v,x0:v.x,y0:v.y,x1:v.x+v.w,y1:v.y+v.h,t:-3,end:true});
  /* other edges. Two edges of the same table meet at that table anyway: crossings close to it (zone) do not count */
  const zone=v=>({x0:v.x-40,y0:v.y-40,x1:v.x+v.w+40,y1:v.y+v.h+40}),inZ=(p,z)=>p.x>z.x0&&p.x<z.x1&&p.y>z.y0&&p.y<z.y1;
  const all=(others||[]).map(o=>{const sh=[a,b].filter(v=>v===o.va||v===o.vb);return sh.length===2?null:{...o,z:sh.length?zone(sh[0]):null}}).filter(Boolean);
@@ -1919,6 +1934,8 @@ function geo(a,b,pts,ca,others,auto){
  if(auto&&auto!==pts){const qa=geo0(a,b,auto,ca),ma=measure(qa.d);if(ma.cost<=m0.cost+40){q=qa;m0=ma}}
  if(!m0.h&&(!m0.x||!rich)){q.rough=!rich&&all.length>0&&measureX(q.d,all)>0;return q}
  const path=wp=>geo0(a,b,wp.length?wp:[{x:(ca0.x+cb0.x)/2,y:(ca0.y+cb0.y)/2}],ca,true),cost=wp=>{const g=path(wp);return{g,...measure(g.d)}};
+ /* a waypoint never lies on one of the two tables the edge joins: the edge would run under it, and so would its label */
+ const inEnd=p=>[a,b].some(v=>p.x>v.x-T&&p.x<v.x+v.w+T&&p.y>v.y-T&&p.y<v.y+v.h+T);
  const along=pnt=>{const dx=cb0.x-ca0.x,dy=cb0.y-ca0.y;return((pnt.x-ca0.x)*dx+(pnt.y-ca0.y)*dy)/(dx*dx+dy*dy||1)};
  /* beam search: from the best paths, try going round each table in the way (a table crossed, or an end of an edge
     crossed) by one corner or two; a bounded number of paths is measured */
@@ -1930,15 +1947,15 @@ function geo(a,b,pts,ca,others,auto){
    for(const r of e.rs){const at=along({x:(r.x0+r.x1)/2,y:(r.y0+r.y1)/2}),k=st.wp.filter(w=>along(w)<at).length;
     const C=[{x:r.x0-M,y:r.y0-M},{x:r.x1+M,y:r.y0-M},{x:r.x1+M,y:r.y1+M},{x:r.x0-M,y:r.y1+M}],cand=C.map(x=>[x]);
     for(let i=0;i<4;i++){const u=C[i],w=C[(i+1)%4];cand.push([u,w],[w,u])}
-    for(const cs of cand){const t=[...st.wp.slice(0,k),...cs,...st.wp.slice(k)],key=t.map(p=>(p.x|0)+','+(p.y|0)).join(' ');if(seen.has(key))continue;seen.add(key);
+    for(const cs of cand){if(cs.some(inEnd))continue;const t=[...st.wp.slice(0,k),...cs,...st.wp.slice(k)],key=t.map(p=>(p.x|0)+','+(p.y|0)).join(' ');if(seen.has(key))continue;seen.add(key);
      if(++evals>MAX_EVAL)break;const n=cost(t);next.push({wp:t,e:n});if(n.cost<best.cost){best=n;bw=t}}}}
   beam=next.sort((x,y)=>x.e.cost-y.e.cost).slice(0,BEAM)}
  /* still crossing something: shortest path over the corners of the tables around (Dijkstra), a step costing its length
     plus W_TABLE per table and W_CROSS per edge it crosses; only within the budget */
  if((best.h||best.x)&&rich&&performance.now()<=ROUTE_END){
   const pad=220,reg={x0:Math.min(a.x,b.x)-pad,y0:Math.min(a.y,b.y)-pad,x1:Math.max(a.x+a.w,b.x+b.w)+pad,y1:Math.max(a.y+a.h,b.y+b.h)+pad};
-  const rin=obs.filter(r=>bbMeet(r,reg)),V=[ca0,cb0],ein=oth.filter(o=>bbMeet(o.bb,reg));
-  for(const r of rin)for(const p of [{x:r.x0-M,y:r.y0-M},{x:r.x1+M,y:r.y0-M},{x:r.x1+M,y:r.y1+M},{x:r.x0-M,y:r.y1+M}])if(!rin.some(o=>o!==r&&p.x>o.x0-T&&p.x<o.x1+T&&p.y>o.y0-T&&p.y<o.y1+T))V.push(p);
+  const rin=obs.filter(r=>!r.end&&bbMeet(r,reg)),V=[ca0,cb0],ein=oth.filter(o=>bbMeet(o.bb,reg));
+  for(const r of rin)for(const p of [{x:r.x0-M,y:r.y0-M},{x:r.x1+M,y:r.y0-M},{x:r.x1+M,y:r.y1+M},{x:r.x0-M,y:r.y1+M}])if(!rin.some(o=>o!==r&&p.x>o.x0-T&&p.x<o.x1+T&&p.y>o.y0-T&&p.y<o.y1+T))if(!inEnd(p))V.push(p);
   if(V.length<=60){
    const w=(p,u)=>{let c=Math.hypot(u.x-p.x,u.y-p.y);const sb={x0:Math.min(p.x,u.x),y0:Math.min(p.y,u.y),x1:Math.max(p.x,u.x),y1:Math.max(p.y,u.y)};
     for(const r of rin)if(bbMeet({x0:r.x0-T,y0:r.y0-T,x1:r.x1+T,y1:r.y1+T},sb)&&segHits(p,u,r,r.t))c+=W_TABLE;
@@ -1960,6 +1977,8 @@ const bbox=vs=>({x0:Math.min(...vs.map(v=>v.x)),y0:Math.min(...vs.map(v=>v.y)),x
 let LABELS=[];
 function label(g,x,y,txt,fill,onClick){LABELS.push({v:null,x0:x,y0:y-7,x1:x+txt.length*6.1+12,y1:y+7});const gl=el('g',{class:'gl'+(onClick?' click':'')},g);el('rect',{x,y:y-7,width:txt.length*6.1+12,height:14,rx:3,fill},gl);el('text',{x:x+6,y:y+3.5},gl).textContent=txt;
  if(onClick){gl.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});gl.addEventListener('pointerdown',ev=>ev.stopPropagation())}return gl}
+/* where the ⊖ / ⊕ button of a table sits, relative to the table */
+const togAt=v=>{const C=MODE==='condensed';return C||ORIENT==='lr'?[v.w+(v.P?(C?13:16):(C?8:10)),v.h/2]:ORIENT==='rl'?[-10,v.h/2]:ORIENT==='tb'?[v.w/2,v.h+10]:[v.w/2,-10]};
 let ERECS=[];
 function drawEdge(va,vb,J,optA,optB,onClick,route,ca){const g=el('g',{class:'edge'},vp),r={g,va,vb,J,optA,optB,route,ca};ERECS.push(r);paintEdge(r);
  g.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)onClick()});return g}
@@ -1973,13 +1992,19 @@ function paintEdge(rec){const{g,va,vb,J,optA,optB,route,ca}=rec;
  if(optA)el('circle',{cx:q.x1,cy:q.y1,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
  if(optB)el('circle',{cx:q.x2,cy:q.y2,r:4,fill:'var(--card)',stroke:col,'stroke-width':1.6},g);
  el('path',{class:'hit',d:q.d},g);
- if(!C){const lab=(J.not?'NOT ':'')+(J.natural?'NAT ':'')+T[3],w=lab.length*5.8+10,mx=q.bx!=null?q.bx:(q.x1+q.x2)/2,my=q.by!=null?q.by:(q.y1+q.y2)/2,b=el('g',{class:'badge'},g);
+ if(!C){const lab=(J.not?'NOT ':'')+(J.natural?'NAT ':'')+T[3],w=lab.length*5.8+10;let mx=q.bx!=null?q.bx:(q.x1+q.x2)/2,my=q.by!=null?q.by:(q.y1+q.y2)/2;
+  /* the label is drawn under the tables: when its place touches one of the two tables of the edge or their ⊖ button
+     (just below the table in a top-down flow, where the edge leaves), it moves to the nearest free point of the edge */
+  const ko=[va,vb].flatMap(v=>{const r=[{x0:v.x,y0:v.y,x1:v.x+v.w,y1:v.y+v.h}];if(v.hasKids||v.P){const t=togAt(v);r.push({x0:v.x+t[0]-9,y0:v.y+t[1]-9,x1:v.x+t[0]+9,y1:v.y+t[1]+9})}return r});
+  const hid=(x,y)=>ko.some(r=>x-w/2<r.x1&&r.x0<x+w/2&&y-7<r.y1&&r.y0<y+7);
+  if(hid(mx,my)){let bd=1/0;const m0={x:mx,y:my};for(const p of cubicPts(q.d,16)){if(hid(p.x,p.y))continue;const d=Math.hypot(p.x-m0.x,p.y-m0.y);if(d<bd){bd=d;mx=p.x;my=p.y}}}
+  const b=el('g',{class:'badge'},g);
   el('rect',{x:mx-w/2,y:my-7,width:w,height:14,rx:3,stroke:col},b);el('text',{x:mx,y:my+3.2,'text-anchor':'middle',fill:col},b).textContent=lab}
  el('title',{},g).textContent=(J.natural?'NATURAL ':'')+T[0]}
 function rerender(anchorKey){const a=!AUTO&&anchorKey&&VIS.find(v=>v.key===anchorKey),bx=a&&a.x*view.s+view.x,by=a&&a.y*view.s+view.y;render(false);
  if(a){const b=VIS.find(v=>v.key===anchorKey);if(b){view.x+=bx-(b.x*view.s+view.x);view.y+=by-(b.y*view.s+view.y);applyView()}}if(sel)select(sel,'keep')}
 function render(refit){
- OBS=null;LABELS=[];ROUTE_END=0;clearTimeout(refineTimer);const C=MODE==='condensed',D=DIM();layout();vp.innerHTML='';EG.clear();SG.clear();SL.clear();ERECS=[];
+ OBS=null;LABELS=[];ROUTE_END=0;clearTimeout(refineTimer);const C=MODE==='condensed',D=DIM();layout();vp.innerHTML='';EG.clear();SG.clear();SL.clear();ERECS=[];FRAMES=[];
  VIS.forEach(v=>{v.bx=v.x;v.by=v.y;v.g=true;const o=offs()[v.key];if(o){v.x+=o.dx;v.y+=o.dy}});
  svg.classList.toggle('cond',C);
  $('empty').style.display=A.nodes.length?'none':'grid';
@@ -1988,22 +2013,27 @@ function render(refit){
   const nest=C?0:A.scopes.reduce((a,x)=>{let d=0;for(let t=x;t&&t!==sc;t=t.parent)d++;return x!==sc&&within(x,sc)&&x.nodes.some(n=>n.v)?Math.max(a,d):a},0);
   const b=bbox(vs),c=`var(${sc.kind==='sub'?'--sub':'--der'})`,g=el('g',{class:'grp'},vp);SG.set(sc,g);
   const lab=sc.kind==='sub'?`${sc.pred.not?'NOT ':''}${sc.pred.kind} subquery`:sc.kind==='cte'?'CTE '+sc.name:sc.kind==='derived'?'derived table'+(sc.owner&&sc.owner.alias?' '+sc.owner.alias:''):(sc.kw?sc.kw.v:'')+' branch',pd=C?3:8+nest*(ORIENT==='bt'||ORIENT==='tb'?8:8),pt=C?pd:pd+nest*10;
-  el('rect',{x:b.x0-pd,y:b.y0-pt,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+pd+pt,rx:C?6:10,stroke:c},g);
+  const fr={x:b.x0-pd,y:b.y0-pt,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+pd+pt,rx:C?6:10};el('rect',{...fr,stroke:c},g);
+  /* the frame moves as one block: every table of the nested query, its own nested queries included */
+  const mv=[...new Set([...vs,...A.nodes.filter(n=>n.v&&within(n.scope,sc)).map(n=>n.v),...VIS.filter(v=>v.P&&within(v.P.all[0].scope,sc))])];
+  FRAMES.push({g,vs:mv});grabber(el('rect',{...fr,class:'fh'},g),mv);
   const pick=sc.kind==='cte'?()=>select({kind:'scope',sc},'graph'):null;
-  if(C){el('title',{},g).textContent=lab;if(pick)SL.set(sc,{x:b.x0+2,y:b.y0-10,lab,c,pick})}else label(g,b.x0-pd+10,b.y0-pt,lab,c,pick)}
+  if(C){el('title',{},g).textContent=lab;if(pick)SL.set(sc,{x:b.x0+2,y:b.y0-10,lab,c,pick,mv})}else grabber(label(g,b.x0-pd+10,b.y0-pt,lab,c,pick),mv)}
  for(const o of OPEN){const vs=o.block.flatMap(v=>[v,...(function f(x){return x.kids.flatMap(k=>[k,...f(k)])})(v)]);const b=bbox(vs),g=el('g',{class:'grp'},vp);
   const pd=C?3:6,fold=()=>{EXP.delete(o.g.key);rerender(o.g.parent.v.key)};
-  el('rect',{x:b.x0-pd,y:b.y0-pd,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+2*pd,rx:C?6:9,stroke:'var(--muted)'},g);
+  const fr={x:b.x0-pd,y:b.y0-pd,width:b.x1-b.x0+2*pd,height:b.y1-b.y0+2*pd,rx:C?6:9};el('rect',{...fr,stroke:'var(--muted)'},g);
+  FRAMES.push({g,vs});grabber(el('rect',{...fr,class:'fh'},g),vs);
   if(C){const t=el('g',{class:'tog',transform:`translate(${b.x1+pd+9},${b.y0+8})`},g);el('circle',{r:7,stroke:'var(--muted)'},t);el('path',{d:'M-3.5,0H3.5',stroke:'var(--muted)'},t);
    el('title',{},t).textContent=`Fold the ${o.block.length} similar branches`;t.addEventListener('pointerdown',ev=>ev.stopPropagation());t.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)fold()})}
-  else label(g,b.x0+2,b.y0-6,`${o.block.length} similar branches · fold ⊖`,'var(--muted)',fold)}
+  else grabber(label(g,b.x0+2,b.y0-6,`${o.block.length} similar branches · fold ⊖`,'var(--muted)',fold),vs)}
  for(const e of A.edges){if(!e.a.v||!e.b.v)continue;(EG.get(e.J)||EG.set(e.J,[]).get(e.J)).push(drawEdge(e.a.v,e.b.v,e.J,e.optA,e.optB,()=>select({kind:'join',J:e.J},'graph'),C?null:ROUTES.get(e),!C&&ECHILD.get(e)===e.a.v))}
  for(const v of VIS){if(!v.P)continue;const P=v.P,e=edgeOf(P.parent,P.members[0]);if(!e||!P.parent.v)continue;const fwd=e.a===P.parent;
   P.eg=drawEdge(P.parent.v,v,e.J,fwd?e.optA:e.optB,fwd?e.optB:e.optA,()=>select({kind:'pat',P},'graph'))}
  ROUTE_END=performance.now()+150;ERECS.filter(r=>!movedEdge(r)).forEach(paintEdge);ERECS.filter(movedEdge).forEach(paintEdge);ROUTE_END=1/0;refineSoon();
  for(const v of VIS){
-  const n=v.n,R=n?role(n):role(v.P.members[0]),c=`var(${ROLE[R][0]})`,g=el('g',{class:'node'+(v.P?' pat':''),transform:`translate(${v.x},${v.y})`},vp);v.g=g;
+  const n=v.n,R=n?role(n):role(v.P.members[0]),c=`var(${ROLE[R][0]})`,g=el('g',{class:'node'+(v.P?' pat':'')+(MARK.has(v.key)?' mk':''),transform:`translate(${v.x},${v.y})`,style:`--rc:${c}`},vp);v.g=g;
   const rx=C?5:7,o=C?2.5:3;
+  el('rect',{class:'halo',x:-4,y:-4,width:v.w+8,height:v.h+8,rx:rx+4},g);{const m=C?5:8;el('rect',{class:'mko',x:-m,y:-m,width:v.w+2*m,height:v.h+2*m,rx:rx+m-1},g)}
   if(v.P){el('rect',{class:'box',x:2*o,y:2*o,width:v.w,height:v.h,rx,stroke:c,opacity:.5},g);el('rect',{class:'box',x:o,y:o,width:v.w,height:v.h,rx,stroke:c,opacity:.75},g)}
   el('rect',{class:'box',width:v.w,height:v.h,rx,stroke:c},g);el('rect',{width:C?4:5,height:v.h,rx:2,fill:c},g);
   if(C){const t=el('text',{class:'t1',x:11,y:15},g);el('tspan',{},t).textContent=v.c1;if(v.c2){const s2=el('tspan',{class:'sm',dx:6},t);s2.textContent=v.c2}
@@ -2011,15 +2041,17 @@ function render(refit){
   else{el('text',{class:'t1',x:13,y:17},g).textContent=v.l1;el('text',{class:'t2',x:13,y:32},g).textContent=v.l2;
    el('text',{class:'t3'+(v.no?' no':''),x:13,y:48,fill:c},g).textContent=v.l3}
   el('title',{},g).textContent=v.P?`${v.l1}\n${v.l3}\nClick to select, ⊕ to expand`:`${A.disp(n)}${n.name&&n.name!==A.disp(n)?' — '+n.name:''}\n${v.l3}\n${ROLE[R][1]}`;
-  g.addEventListener('click',ev=>{ev.stopPropagation();if(!dragged)select(v.P?{kind:'pat',P:v.P}:{kind:'node',n},'graph')});
-  g.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.stopPropagation();const set=ev.shiftKey?(function f(x){return[x,...x.kids.flatMap(f)]})(v):[v];
-   ndrag={x:ev.clientX,y:ev.clientY,moved:false,set,start:set.map(u=>({u,x:u.x,y:u.y}))};dragged=false});
-  if(v.hasKids||v.P){const open=!v.P&&!v.hidden,tp=C||ORIENT==='lr'?[v.w+(v.P?(C?13:16):(C?8:10)),v.h/2]:ORIENT==='rl'?[-10,v.h/2]:ORIENT==='tb'?[v.w/2,v.h+10]:[v.w/2,-10],t=el('g',{class:'tog',transform:`translate(${tp[0]},${tp[1]})`},g),r=C?6:8,a=r/2;
+  g.addEventListener('click',ev=>{ev.stopPropagation();if(dragged)return;if(ev.ctrlKey||ev.metaKey){toggleMark(v);return}select(v.P?{kind:'pat',P:v.P}:{kind:'node',n},'graph')});
+  /* drag: the table, or every marked table when it is marked; Shift adds their branches */
+  g.addEventListener('pointerdown',ev=>{if(ev.button!==0||ev.ctrlKey||ev.metaKey)return;const br=x=>[x,...x.kids.flatMap(br)];
+   let set=withMarks([v]);if(ev.shiftKey)set=[...new Set(set.flatMap(br))];startMove(ev,set)});
+  if(v.hasKids||v.P){const open=!v.P&&!v.hidden,tp=togAt(v),t=el('g',{class:'tog',transform:`translate(${tp[0]},${tp[1]})`},g),r=C?6:8,a=r/2;
    el('circle',{r,stroke:c},t);el('path',{d:open?`M-${a},0H${a}`:`M-${a},0H${a}M0,-${a}V${a}`,stroke:c},t);
    if(v.hidden){const lf=!C&&ORIENT==='rl';el('text',{x:lf?-(r+4):r+4,y:4,fill:c,'text-anchor':lf?'end':'start'},t).textContent='+'+v.hidden}
    el('title',{},t).textContent=v.P?'Expand these branches':open?'Collapse this branch':'Expand this branch';
    t.addEventListener('pointerdown',ev=>ev.stopPropagation());
    t.addEventListener('click',ev=>{ev.stopPropagation();if(v.P)EXP.add(v.key);else if(COLL.has(v.key))COLL.delete(v.key);else COLL.add(v.key);rerender(v.P?v.P.parent.v.key:v.key)})}}
+ {const keys=new Set(VIS.map(v=>v.key));for(const k of MARK)if(!keys.has(k))MARK.delete(k)}
  const c=A.cnt,tot=Object.values(c).reduce((a,b)=>a+b,0),hid=A.nodes.filter(n=>!n.v).length;
  $('stats').textContent=`${A.nodes.length} table source${A.nodes.length>1?'s':''} · ${tot} join${tot!==1?'s':''}${hid?` · ${hid} hidden`:''}`;
  viewBtns();
@@ -2043,18 +2075,41 @@ function refine(){refineTimer=0;if(ndrag&&ndrag.moved)return;const end=performan
  for(const r of ERECS){if(!r.rough||r.tries>3)continue;if(performance.now()>end){left=true;break}ROUTE_END=end;r.tries=(r.tries||0)+1;paintEdge(r)}
  ROUTE_END=1/0;if(left||ERECS.some(r=>r.rough&&!(r.tries>3)))refineTimer=setTimeout(refine,REFINE_EVERY)}
 function setAuto(on){if(AUTO===on)return;AUTO=on;$('fit').setAttribute('aria-pressed',on);try{localStorage.setItem('tsql-viz-auto',on?'1':'0')}catch(_){}if(on)fit()}
-gw.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;drag={x:ev.clientX,y:ev.clientY,vx:view.x,vy:view.y};dragged=false});
+/* Marked tables (MARK, by key): Ctrl + drag draws a rectangle that marks the tables it touches, Ctrl + click marks or
+   unmarks one table. Dragging a marked table moves every marked table; a click on the background or Esc unmarks them. */
+const MARK=new Set();let FRAMES=[],mq=null;
+const paintMarks=()=>VIS.forEach(v=>{if(v.g&&v.g.classList)v.g.classList.toggle('mk',MARK.has(v.key))});
+const toggleMark=v=>{if(MARK.has(v.key))MARK.delete(v.key);else MARK.add(v.key);paintMarks()};
+const clearMarks=()=>{if(MARK.size){MARK.clear();paintMarks()}};
+const withMarks=set=>set.some(u=>MARK.has(u.key))?[...new Set([...set,...VIS.filter(u=>MARK.has(u.key))])]:set;
+/* set[0] is the table that snaps back to its automatic place; the frames whose tables all move go with them */
+function startMove(ev,set){ev.stopPropagation();const S=new Set(set);
+ ndrag={x:ev.clientX,y:ev.clientY,moved:false,set,start:set.map(u=>({u,x:u.x,y:u.y})),frames:FRAMES.filter(f=>f.vs.every(u=>S.has(u)))};dragged=false}
+/* a frame (its border or its label) moves the whole nested query, with the marked tables if one of its tables is marked */
+function grabber(h,vs){h.addEventListener('pointerdown',ev=>{if(ev.button!==0||ev.ctrlKey||ev.metaKey)return;startMove(ev,withMarks(vs))});return h}
+gw.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;dragged=false;
+ if(ev.ctrlKey||ev.metaKey){const r=gw.getBoundingClientRect();mq={x:ev.clientX-r.left,y:ev.clientY-r.top,moved:false,el:null};return}
+ drag={x:ev.clientX,y:ev.clientY,vx:view.x,vy:view.y}});
 window.addEventListener('pointermove',ev=>{
+ if(mq){const r=gw.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+  if(!mq.moved&&Math.hypot(x-mq.x,y-mq.y)>4){mq.moved=dragged=true;mq.el=el('rect',{class:'mq'},svg)}
+  if(mq.moved){mq.b={x0:Math.min(x,mq.x),y0:Math.min(y,mq.y),x1:Math.max(x,mq.x),y1:Math.max(y,mq.y)};
+   mq.el.setAttribute('x',mq.b.x0);mq.el.setAttribute('y',mq.b.y0);mq.el.setAttribute('width',mq.b.x1-mq.b.x0);mq.el.setAttribute('height',mq.b.y1-mq.b.y0)}return}
  if(ndrag){const sx=ev.clientX-ndrag.x,sy=ev.clientY-ndrag.y;if(!ndrag.moved&&Math.hypot(sx,sy)>4){ndrag.moved=dragged=true;gw.classList.add('drag');clearTimeout(refineTimer);
    const S=new Set(ndrag.set);ERECS.forEach(r=>{if(S.has(r.va)||S.has(r.vb))r.g.style.display='none'})}
   if(ndrag.moved){/* the grabbed table snaps to its automatic place within SNAP screen pixels (the tables moved with it follow) */
    let dx=sx/view.s,dy=sy/view.s;const o0=ndrag.start[0];if(Math.hypot(o0.x+dx-o0.u.bx,o0.y+dy-o0.u.by)*view.s<SNAP){dx=o0.u.bx-o0.x;dy=o0.u.by-o0.y}
-   ndrag.start.forEach(o=>{o.u.x=o.x+dx;o.u.y=o.y+dy;o.u.g.setAttribute('transform',`translate(${o.u.x},${o.u.y})`)})}return}
+   ndrag.start.forEach(o=>{o.u.x=o.x+dx;o.u.y=o.y+dy;o.u.g.setAttribute('transform',`translate(${o.u.x},${o.u.y})`)});
+   ndrag.frames.forEach(f=>f.g.setAttribute('transform',`translate(${dx},${dy})`))}return}
  if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(!dragged&&Math.hypot(dx,dy)>4){dragged=true;gw.classList.add('drag');setAuto(false)}if(dragged){view.x=drag.vx+dx;view.y=drag.vy+dy;applyView()}});
 window.addEventListener('pointerup',()=>{
+ if(mq){const m=mq;mq=null;if(m.el)m.el.remove();
+  if(m.moved&&m.b){/* the rectangle, in graph coordinates, marks every table it touches */
+   const g={x0:(m.b.x0-view.x)/view.s,y0:(m.b.y0-view.y)/view.s,x1:(m.b.x1-view.x)/view.s,y1:(m.b.y1-view.y)/view.s};
+   MARK.clear();VIS.forEach(v=>{if(v.g&&v.x<g.x1&&g.x0<v.x+v.w&&v.y<g.y1&&g.y0<v.y+v.h)MARK.add(v.key)});paintMarks()}}
  if(ndrag){const d=ndrag;ndrag=null;if(d.moved){d.set.forEach(u=>{if(u.x===u.bx&&u.y===u.by)delete offs()[u.key];else offs()[u.key]={dx:u.x-u.bx,dy:u.y-u.by}});saveOff();render(false);if(sel)select(sel,'keep')}}
  drag=null;gw.classList.remove('drag');setTimeout(()=>dragged=false,0)});
-svg.addEventListener('click',()=>{if(!dragged&&A)select(null)});
+svg.addEventListener('click',ev=>{if(dragged||!A||ev.ctrlKey||ev.metaKey)return;select(null);clearMarks()});
 $('fit').onclick=()=>{if(AUTO)setAuto(false);else setAuto(true)};$('zin').onclick=()=>{setAuto(false);zoomAt(1.25,gw.clientWidth/2,gw.clientHeight/2)};$('zout').onclick=()=>{setAuto(false);zoomAt(.8,gw.clientWidth/2,gw.clientHeight/2)};
 $('rlay').onclick=()=>{OFF[LK()]={};saveOff();if(A){render(true);if(sel)select(sel,'keep')}};
 document.querySelectorAll('[data-or]').forEach(b=>b.onclick=()=>{if(ORIENT===b.dataset.or)return;ORIENT=DEF_ORIENT=b.dataset.or;const ct=curTab();if(ct)ct.orient=ORIENT;try{localStorage.setItem('tsql-viz-orient',ORIENT)}catch(_){}if(A){render(true);if(sel)select(sel,'keep')}});
@@ -2090,7 +2145,7 @@ function select(s,origin){
   A.scopes.forEach(x=>{if(x!==sc&&within(x,sc))add(SG.get(x),'nb')});
   A.nodes.forEach(n=>{if(within(n.scope,sc)||(n.kind==='cte'&&n.cte===sc))add(vg(n),'nb')});
   A.edges.forEach(e=>{if((within(e.a.scope,sc)&&within(e.b.scope,sc))||(e.J.type==='CTE'&&e.J.sub===sc))(EG.get(e.J)||[]).forEach(g=>add(g,'nb'))});
-  const L=SL.get(sc);if(L){const ov=el('g',{class:'grp sel ov'},vp);label(ov,L.x,L.y,L.lab,L.c,L.pick)}/* condensed view: the CTE label only while selected, above the tables */
+  const L=SL.get(sc);if(L){const ov=el('g',{class:'grp sel ov'},vp);grabber(label(ov,L.x,L.y,L.lab,L.c,L.pick),L.mv);FRAMES.push({g:ov,vs:L.mv})}/* condensed view: the CTE label only while selected, above the tables */
   scopeInfo(sc)}
  else if(s.kind==='pat'){add(s.P.v.g,'sel');add(s.P.eg,'sel');add(vg(s.P.parent),'nb');patInfo(s.P)}
  else{(EG.get(s.J)||[]).forEach(g=>add(g,'sel'));A.edges.filter(e=>e.J===s.J).forEach(e=>{add(vg(e.a),'nb');add(vg(e.b),'nb')});joinInfo(s.J)}
@@ -2185,7 +2240,7 @@ src.addEventListener('click',()=>{
 let tm=0;
 src.addEventListener('input',()=>{recordInput();TOKS=tokenize(src.value,DP());PRI=[];SEC=[];ERR=null;paint();clearTimeout(tm);tm=setTimeout(run,250)});
 src.addEventListener('keydown',ev=>{if(ev.key==='Tab'){ev.preventDefault();document.execCommand('insertText',false,'    ')}});
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&A)select(null)});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&A){select(null);clearMarks()}});
 const setText=t=>{pushUndo();src.value=t;const ct=curTab();if(ct){ct.last={t,s:0,e:0}}updUndo();src.scrollTop=0;src.scrollLeft=0;TOKS=tokenize(t,DP());lastSig='';run()};
 $('fmt').onclick=()=>{const t=formatSQL(src.value,DP());if(t.trim())setText(t)};
 $('clrq').onclick=()=>{setText('');src.focus()};
@@ -2219,7 +2274,7 @@ function openTab(id){
  if(ACT&&ACT!==id)stashTab();ACT=id;const t=curTab();
  MODE=isMode(t.mode)?t.mode:DEF_MODE;ORIENT=isOrient(t.orient)?t.orient:DEF_ORIENT;viewBtns();
  COLL.clear();t.coll.forEach(k=>COLL.add(k));EXP.clear();t.exp.forEach(k=>EXP.add(k));OFF=t.off&&t.off.condensed?t.off:{condensed:{},extended:{}};
- sel=null;A=null;lastSig='';vp.innerHTML='';svg.classList.remove('active','stale');
+ sel=null;A=null;lastSig='';MARK.clear();vp.innerHTML='';svg.classList.remove('active','stale');
  src.value=t.text;TOKS=tokenize(t.text,DP());src.scrollTop=t.top||0;src.scrollLeft=0;if(!t.last)t.last=snap();
  drawTabs();drawDialects();updUndo();run();saveTabs()}
 function uniqName(base){const names=new Set(TABS.map(t=>t.name));if(!names.has(base))return base;for(let i=2;;i++)if(!names.has(`${base} (${i})`))return `${base} (${i})`}
@@ -2351,7 +2406,7 @@ function setDialect(id){if(!isReady(id))return;DEF_DIALECT=id;try{localStorage.s
 
 /* ---- help: what the tool does, the demo video, version and credits.
    The video (Demo/video/sql-visualizer-demo.mp4, next to this page) is only fetched once the help is opened ---- */
-const APP_VERSION='1.1.1',VIDEO='Demo/video/sql-visualizer-demo.mp4';
+const APP_VERSION='1.2.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
 {const dlg=$('help'),v=$('hvid'),btn=$('helpb');let back=null;
  $('hver').textContent='version '+APP_VERSION;$('hvlink').href=VIDEO;
  const open=()=>{back=document.activeElement;if(!v.getAttribute('src')){v.preload='metadata';v.src=VIDEO}dlg.hidden=false;$('hclose').focus()};

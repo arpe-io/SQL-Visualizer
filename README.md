@@ -24,6 +24,7 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 - **Auto-fit** keeps the whole graph in view; zooming or panning turns it off.
 - **Tabs** — several queries side by side, rename with double-click / ✎ / F2, close with undo.
 - **Undo / redo** per tab (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), including Format / Clear.
+- **Editor zoom** — Ctrl + wheel over the query enlarges or shrinks its text (60 % to 300 %), Ctrl+0 in the query restores the normal size; the size is kept in the browser.
 - **Samples** — six queries, written for each of the five dialects:
   - *CTE*: three chained CTEs;
   - *TPC-H Q8*: eight tables joined in `WHERE`, and a derived table;

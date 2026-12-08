@@ -163,9 +163,9 @@ svg.active .grp.sel{opacity:1}svg.active .grp.nb{opacity:.7}
 #right .bar b{color:#e6edf3}
 .dbtn{font-size:13px;background:#1c2430;color:#e6edf3;border:1px solid #2f3a48;border-radius:6px;padding:4px 11px;cursor:pointer;min-height:30px}
 .dbtn:hover,.dbtn:focus-visible{border-color:var(--red);outline:none}
-#ed{flex:1;display:flex;min-height:0;position:relative}
-#gut{flex:none;width:3.6em;overflow:hidden;position:relative;border-right:1px solid #1d2530;user-select:none}
-#gutin{position:absolute;left:0;right:0;top:0;padding:10px 8px 0 0;text-align:right;color:#4b5563;font:12.5px/20px var(--mono);white-space:pre}
+#ed{flex:1;display:flex;min-height:0;position:relative;--efs:12.5px;--elh:20px}
+#gut{flex:none;width:3.6em;font-size:var(--efs);overflow:hidden;position:relative;border-right:1px solid #1d2530;user-select:none}
+#gutin{position:absolute;left:0;right:0;top:0;padding:10px 8px 0 0;text-align:right;color:#4b5563;font:var(--efs)/var(--elh) var(--mono);white-space:pre}
 #edw{flex:1;position:relative;min-height:0}
 #ruler{flex:none;width:16px;position:relative;background:#0a0e14;border-left:1px solid #1d2530;cursor:pointer;touch-action:none}
 #rview{position:absolute;left:0;right:0;background:rgba(255,255,255,.13);border-top:1px solid rgba(255,255,255,.3);border-bottom:1px solid rgba(255,255,255,.3);pointer-events:none}
@@ -224,7 +224,7 @@ svg.active .grp.sel{opacity:1}svg.active .grp.nb{opacity:.7}
 svg.stale #vp{pointer-events:none;opacity:.45}
 #hlnav{display:inline-flex;align-items:center;gap:6px;margin-left:10px;color:#e6edf3;font-size:12.5px}#hlnav[hidden]{display:none}
 .dbtn.nv{min-height:26px;padding:0 9px}
-#hl,#src{position:absolute;inset:0;margin:0;border:0;padding:10px 14px;font:12.5px/20px var(--mono);tab-size:4;white-space:pre;letter-spacing:0;word-spacing:0}
+#hl,#src{position:absolute;inset:0;margin:0;border:0;padding:10px 14px;font:var(--efs)/var(--elh) var(--mono);tab-size:4;white-space:pre;letter-spacing:0;word-spacing:0}
 #hl{overflow:hidden;color:#d7dde5;padding-bottom:60px;padding-right:60px;pointer-events:none}
 #src{overflow:auto;background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;z-index:1}
 #src::selection{background:rgba(120,160,255,.35)}
@@ -267,6 +267,7 @@ svg.stale #vp{pointer-events:none;opacity:.45}
   <li>Drag a table to move it (<kbd>Shift</kbd>: with its branch), drag the background to pan, use the wheel or pinch to zoom.</li>
   <li><kbd>Ctrl</kbd>+drag draws a rectangle that selects several tables, <kbd>Ctrl</kbd>+click adds or removes one: they then move together. Drag the border or the label of a CTE, derived table or subquery to move it whole.</li>
   <li><i>Dialect</i> chooses how the current tab is read; <i>Samples</i> opens example queries for each dialect; <i>Save…</i> / <i>Open…</i> keep your tabs in a file.</li>
+  <li><kbd>Ctrl</kbd>+wheel over the query enlarges or shrinks its text; <kbd>Ctrl</kbd>+<kbd>0</kbd> in the query restores the normal size.</li>
   <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo, <kbd>F2</kbd> renames a tab, <kbd>Esc</kbd> clears the selection.</li>
  </ul>
  <p class="by">Made by Romain Ferraton, <a href="https://arpe.io/?utm_source=sql-visualizer&amp;utm_medium=referral&amp;utm_campaign=help" target="_blank" rel="noopener" title="Fast export or import your data, on-premise or in the cloud">arpe.io<span class="vh">: Fast export or import your data, on-premise or in the cloud</span></a>. arpe.io also makes FastBCP and FastTransfer: fast export or import of your data, on-premise or in the cloud.</p>
@@ -1663,22 +1664,29 @@ function paintRuler(){
  const s=src.value,ls=lineStarts(s),H=ruler.clientHeight,SH=Math.max(src.scrollHeight,1),m=new Map();
  const add=(a,b,c)=>{const l0=lineIdx(ls,a),l1=lineIdx(ls,Math.max(a,b-1));for(let l=l0;l<=l1;l++)m.set(l,Math.max(m.get(l)||0,c))};
  SEC.forEach(r=>add(r[0],r[1],1));PRI.forEach(r=>add(r[0],r[1],2));if(ERR)add(ERR.s,Math.max(ERR.e,ERR.s+1),3);
- const lh=Math.max(3,20/SH*H);let o='';
- for(const[l,c]of m)o+=`<div class="rm ${c===3?'e':c===2?'p':'s'}" style="top:${((10+l*20)/SH*H).toFixed(1)}px;height:${lh.toFixed(1)}px"></div>`;
+ const lh=Math.max(3,LH/SH*H);let o='';
+ for(const[l,c]of m)o+=`<div class="rm ${c===3?'e':c===2?'p':'s'}" style="top:${((10+l*LH)/SH*H).toFixed(1)}px;height:${lh.toFixed(1)}px"></div>`;
  rmarks.innerHTML=o;rview();
  const seen=new Set();NAV=[...PRI].sort((a,b)=>a[0]-b[0]).map(r=>r[0]).filter(p=>{const l=lineIdx(ls,p);if(seen.has(l))return false;seen.add(l);return true});
  navI=-1;$('hlnav').hidden=NAV.length<1;$('hlpos').textContent=NAV.length+' line'+(NAV.length>1?'s':'')}
-function jumpTo(pos){const s=src.value,ln=lineAt(pos)-1,col=pos-(s.lastIndexOf('\n',pos-1)+1);src.scrollTo({top:Math.max(0,ln*20-src.clientHeight/3),left:Math.max(0,col*CW-60>src.clientWidth-80?col*CW-60:0),behavior:'smooth'})}
-function nav(d){if(!NAV.length)return;if(navI<0){const top=src.scrollTop/20;const ls=lineStarts(src.value);navI=d>0?NAV.findIndex(p=>lineIdx(ls,p)>top+1):(()=>{let k=-1;NAV.forEach((p,i)=>{if(lineIdx(ls,p)<top)k=i});return k})();if(navI<0)navI=d>0?0:NAV.length-1}else navI=(navI+d+NAV.length)%NAV.length;
+function jumpTo(pos){const s=src.value,ln=lineAt(pos)-1,col=pos-(s.lastIndexOf('\n',pos-1)+1);src.scrollTo({top:Math.max(0,ln*LH-src.clientHeight/3),left:Math.max(0,col*CW-60>src.clientWidth-80?col*CW-60:0),behavior:'smooth'})}
+function nav(d){if(!NAV.length)return;if(navI<0){const top=src.scrollTop/LH;const ls=lineStarts(src.value);navI=d>0?NAV.findIndex(p=>lineIdx(ls,p)>top+1):(()=>{let k=-1;NAV.forEach((p,i)=>{if(lineIdx(ls,p)<top)k=i});return k})();if(navI<0)navI=d>0?0:NAV.length-1}else navI=(navI+d+NAV.length)%NAV.length;
  jumpTo(NAV[navI]);$('hlpos').textContent=`${navI+1} / ${NAV.length}`}
 $('hprev').onclick=()=>nav(-1);$('hnext').onclick=()=>nav(1);
 ruler.addEventListener('pointerdown',ev=>{ruler.setPointerCapture(ev.pointerId);const go=e=>{const r=ruler.getBoundingClientRect();src.scrollTop=(e.clientY-r.top)/r.height*src.scrollHeight-src.clientHeight/2};go(ev);
  const up=()=>{ruler.removeEventListener('pointermove',go);ruler.removeEventListener('pointerup',up)};ruler.addEventListener('pointermove',go);ruler.addEventListener('pointerup',up)});
 new ResizeObserver(()=>paintRuler()).observe(ruler);
 src.addEventListener('scroll',sync);
-let CW=7.5;{const m=document.createElement('span');m.style.cssText='position:absolute;visibility:hidden;font:12.5px/20px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');m.textContent='M'.repeat(40);document.body.appendChild(m);CW=m.getBoundingClientRect().width/40||7.5;m.remove()}
+/* editor zoom: Ctrl + wheel over the query (Ctrl+0 in it resets), kept in the browser */
+const EDZ_MIN=.6,EDZ_MAX=3;let EDZ=1,LH=20,CW=7.5;try{const z=+localStorage.getItem('tsql-viz-edzoom');if(z>=EDZ_MIN&&z<=EDZ_MAX)EDZ=z}catch(_){}
+function setEdZoom(z,keep){z=Math.min(EDZ_MAX,Math.max(EDZ_MIN,Math.round(z*100)/100));const ed=$('ed'),fs=12.5*z,lh=Math.round(20*z),oLH=LH,oTop=src.scrollTop;
+ EDZ=z;LH=lh;ed.style.setProperty('--efs',fs+'px');ed.style.setProperty('--elh',lh+'px');
+ const m=document.createElement('span');m.style.cssText=`position:absolute;visibility:hidden;white-space:pre;font:${fs}px/${lh}px `+getComputedStyle(document.documentElement).getPropertyValue('--mono');m.textContent='M'.repeat(40);document.body.appendChild(m);CW=m.getBoundingClientRect().width/40||7.5*z;m.remove();
+ if(keep){src.scrollTop=oTop*LH/oLH;try{localStorage.setItem('tsql-viz-edzoom',String(z))}catch(_){}}sync();paintRuler()}
+setEdZoom(EDZ);
+$('ed').addEventListener('wheel',ev=>{if(!(ev.ctrlKey||ev.metaKey))return;ev.preventDefault();if(ev.deltaY)setEdZoom(EDZ*(ev.deltaY<0?1.1:1/1.1),true)},{passive:false});
 function revealCode(pos){
- const s=src.value,ln=lineAt(pos)-1,col=pos-(s.lastIndexOf('\n',pos-1)+1),top=ln*20,left=col*CW;
+ const s=src.value,ln=lineAt(pos)-1,col=pos-(s.lastIndexOf('\n',pos-1)+1),top=ln*LH,left=col*CW;
  if(top<src.scrollTop+10||top>src.scrollTop+src.clientHeight-50)src.scrollTo({top:Math.max(0,top-src.clientHeight/3),behavior:'smooth'});
  if(left<src.scrollLeft||left>src.scrollLeft+src.clientWidth-80)src.scrollTo({left:Math.max(0,left-60),behavior:'smooth'})}
 
@@ -2312,7 +2320,7 @@ function redo(){const t=curTab();if(!t||!t.redo.length)return;t.undo.push(snap()
 function updUndo(){const t=curTab();$('undo').disabled=!t||!t.undo.length;$('redo').disabled=!t||!t.redo.length}
 $('undo').onclick=undo;$('redo').onclick=redo;
 src.addEventListener('keydown',ev=>{const m=ev.ctrlKey||ev.metaKey;if(!m)return;const k=ev.key.toLowerCase();
- if(k==='z'&&!ev.shiftKey){ev.preventDefault();undo()}else if((k==='z'&&ev.shiftKey)||k==='y'){ev.preventDefault();redo()}});
+ if(k==='z'&&!ev.shiftKey){ev.preventDefault();undo()}else if((k==='z'&&ev.shiftKey)||k==='y'){ev.preventDefault();redo()}else if(ev.key==='0'){ev.preventDefault();setEdZoom(1,true)}});
 
 /* toast */
 let toastT=0;

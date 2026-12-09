@@ -39,6 +39,9 @@ test('the embedding API reads only its parent frame, and the README documents th
   assert.ok(api.includes('if(window.parent!==window)'), 'only when framed');
   assert.ok(api.includes('if(e.source!==window.parent)return;'), 'only messages from the parent');
   assert.doesNotMatch(api, /fetch\(|XMLHttpRequest|sendBeacon|innerHTML/);
+  assert.ok(api.includes('TABS.find(x=>x.emb===name)'), 'reuses only tabs the API created');
+  assert.ok(api.includes('m.sql.length>1e6)return;'), 'size cap');
+  assert.match(html, /const storeTabs=[^\n]*emb:t\.emb/, 'storeTabs keeps the mark');
   const readme = readFileSync(join(root, 'README.md'), 'utf8');
   for (const type of ['ready', 'ping', 'load']) {
     assert.ok(api.includes(`P+'${type}'`), type);

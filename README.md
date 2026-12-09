@@ -102,8 +102,9 @@ addEventListener('message', (e) => {
 ```
 
 - `sql-visualizer:ready` (with `version`) is sent to the parent once the page listens, and again in answer to `{ type: 'sql-visualizer:ping' }`, for a parent that starts listening after the frame has loaded.
-- `sql-visualizer:load` puts the query in the tab with that name, created on the first load and reused afterwards, and opens it. The visitor's other tabs are kept. The folded branches, moved tables and undo history of that tab start afresh.
-- A message with only `theme` changes the colours without touching the tabs.
+- `sql-visualizer:load` puts the query in the tab with that name, created on the first load and reused afterwards, and opens it. Only a tab created this way is reused: if the visitor already has a tab with that name, it is left alone and the new tab gets a free name ("My site (2)"); a tab the visitor renames becomes theirs. The folded branches, moved tables and undo history of the reused tab start afresh.
+- A `sql-visualizer:load` message with `theme` and no `sql` changes the colours without touching the tabs.
+- A message whose `sql` is longer than 1,000,000 characters is ignored.
 
 The arpe.io credit stays visible in the framed page, which meets the license condition.
 

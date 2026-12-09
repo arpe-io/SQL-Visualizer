@@ -125,14 +125,14 @@ The samples are one file per dialect, `Demo/samples/<dialect>.json`, each a file
 
 ## Demo video
 
-`Demo/video` records a desktop demo (1920 × 1080, H.264 MP4, about 110 s) of the CTE and DSS samples: selections in the graph and in the query (tables, joins, CTE names, aliases, columns), the details panel, a table moved by hand, and the samples of another dialect. It needs Node 22+ and Microsoft Edge (another Chromium browser: set `BROWSER` to its path). Nothing is installed.
+`Demo/video` records a desktop demo (1920 × 1080, H.264 MP4, about 70 s): the CTE sample pasted into an empty tab, then the DSS and INDUS samples opened from *Samples*. It shows selections in the graph and in the query (tables, joins, CTE names, aliases, columns), the ↑ ↓ steps through the lines of a selected table, the details panel, a table moved by hand, and the condensed view with a branch unfolded. It needs Node 22+ and Microsoft Edge (another Chromium browser: set `BROWSER` to its path). Nothing is installed.
 
 ```
 node Demo/video/record.mjs    # drives the page headless with real mouse events, keeps the frames
 node Demo/video/encode.mjs    # WebCodecs H.264 in the browser → Demo/video/out/sql-visualizer-demo.mp4
 ```
 
-The captions, the steps and their timing are in `record.mjs`. Frames are taken as PNG: the JPEG screencast of Chromium is narrower than the page. `Demo/video/out` is not tracked by git.
+The captions, the steps and their timing are in `record.mjs`; `SPEED` sets the pace of the whole video and `ED_ZOOM` the size of the query text. Frames are taken as PNG: the JPEG screencast of Chromium is narrower than the page. `Demo/video/out` is not tracked by git.
 
 The *Help* dialog plays `Demo/video/sql-visualizer-demo.mp4`, tracked in the repository and served by GitHub Pages next to the page. After recording again, copy `Demo/video/out/sql-visualizer-demo.mp4` over it, and update the length written in the dialog.
 

@@ -2414,7 +2414,7 @@ function setDialect(id){if(!isReady(id))return;DEF_DIALECT=id;try{localStorage.s
 
 /* ---- help: what the tool does, the demo video, version and credits.
    The video (Demo/video/sql-visualizer-demo.mp4, next to this page) is only fetched once the help is opened ---- */
-const APP_VERSION='1.3.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
+const APP_VERSION='1.4.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
 {const dlg=$('help'),v=$('hvid'),btn=$('helpb');let back=null;
  $('hver').textContent='version '+APP_VERSION;$('hvlink').href=VIDEO;
  const open=()=>{back=document.activeElement;if(!v.getAttribute('src')){v.preload='metadata';v.src=VIDEO}dlg.hidden=false;$('hclose').focus()};
@@ -2457,6 +2457,21 @@ const APP_VERSION='1.3.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
   if(q&&q.trim()){const t=newTab('Query 1',q,{dialect:'tsql',off:o&&o.condensed?o:{condensed:{},extended:{}}});TABS=[t];openTab(t.id)}
   else{TABS=tabsFromFile(DEMO);if(!TABS.length)TABS=[newTab('Query 1','')];openTab(TABS[Math.min(Math.max(0,DEMO.active|0),TABS.length-1)].id)}}}
 window.addEventListener('pagehide',storeTabs);
+
+/* ---- embedding API (see README, "Embedding API"): the page that frames this one can load a query into a tab of its own ----
+   Only messages from the parent frame are read, whatever its origin: browsers keep the storage of a framed page apart for each
+   site that embeds it, and the text is handled like a pasted query. The page still sends nothing over the network. */
+if(window.parent!==window){const P='sql-visualizer:',ready=()=>window.parent.postMessage({type:P+'ready',version:APP_VERSION},'*');
+ addEventListener('message',e=>{if(e.source!==window.parent)return;const m=e.data;if(!m||typeof m!=='object')return;
+  if(m.type===P+'ping'){ready();return}if(m.type!==P+'load')return;
+  const de=document.documentElement;if(m.theme==='light'||m.theme==='dark')de.dataset.theme=m.theme;else if(m.theme==='auto')delete de.dataset.theme;
+  if(typeof m.sql!=='string')return;
+  const name=(typeof m.name==='string'&&m.name.trim()?m.name.trim():'Embedded query').slice(0,40);
+  stashTab();let t=TABS.find(x=>x.name===name);if(!t){t=newTab(name,'');TABS.push(t)}
+  Object.assign(t,{text:m.sql,coll:[],exp:[],off:{condensed:{},extended:{}},undo:[],redo:[],last:{t:m.sql,s:0,e:0},lastT:0,top:0});
+  if(isReady(m.dialect))t.dialect=m.dialect;
+  ACT=null;openTab(t.id);saveTabs()});
+ ready()}
 }
 </script>
 </body>

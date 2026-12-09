@@ -32,3 +32,16 @@ test('the license asks to keep the arpe.io credit, and the page says so', () => 
   assert.match(html.slice(0, 600), /attribution condition \(see LICENSE\)/);
   assert.ok(html.includes('href="https://github.com/arpe-io/SQL-Visualizer/blob/main/LICENSE"'));
 });
+
+test('the embedding API reads only its parent frame, and the README documents the messages it reads', () => {
+  const api = html.slice(html.indexOf('/* ---- embedding API'), html.indexOf('</script>', html.indexOf('/* ---- embedding API')));
+  assert.ok(api.length > 200, 'embedding API block');
+  assert.ok(api.includes('if(window.parent!==window)'), 'only when framed');
+  assert.ok(api.includes('if(e.source!==window.parent)return;'), 'only messages from the parent');
+  assert.doesNotMatch(api, /fetch\(|XMLHttpRequest|sendBeacon|innerHTML/);
+  const readme = readFileSync(join(root, 'README.md'), 'utf8');
+  for (const type of ['ready', 'ping', 'load']) {
+    assert.ok(api.includes(`P+'${type}'`), type);
+    assert.ok(readme.includes(`sql-visualizer:${type}`), `README: ${type}`);
+  }
+});

@@ -2276,7 +2276,7 @@ const curTab=()=>TABS.find(t=>t.id===ACT);
 const snap=()=>({t:src.value,s:src.selectionStart,e:src.selectionEnd});
 function newTab(name,text,extra){const t=Object.assign({id:'t'+(tabSeq++)+'_'+Date.now().toString(36),name,text:text||'',dialect:DEF_DIALECT,mode:DEF_MODE,orient:DEF_ORIENT,coll:[],exp:[],off:{condensed:{},extended:{}},undo:[],redo:[],last:null,lastT:0,top:0},extra||{});t.last={t:t.text,s:0,e:0};return t}
 function stashTab(){const t=curTab();if(!t)return;t.text=src.value;t.coll=[...COLL];t.exp=[...EXP];t.off=OFF;t.top=src.scrollTop;t.last=t.last||snap()}
-const storeTabs=()=>{stashTab();try{localStorage.setItem('tsql-viz-tabs',JSON.stringify({active:ACT,tabs:TABS.map(t=>({id:t.id,name:t.name,text:t.text,dialect:t.dialect,mode:t.mode,orient:t.orient,coll:t.coll,exp:t.exp,off:t.off}))}))}catch(_){}};
+const storeTabs=()=>{stashTab();try{localStorage.setItem('tsql-viz-tabs',JSON.stringify({active:ACT,tabs:TABS.map(t=>({id:t.id,name:t.name,text:t.text,dialect:t.dialect,mode:t.mode,orient:t.orient,coll:t.coll,exp:t.exp,off:t.off,emb:t.emb}))}))}catch(_){}};
 let svT=0;function saveTabs(){clearTimeout(svT);svT=setTimeout(storeTabs,300)}
 function openTab(id){
  if(ACT&&ACT!==id)stashTab();ACT=id;const t=curTab();
@@ -2294,7 +2294,7 @@ function drawTabs(){
 function startRename(id){
  const el=$('tablist').querySelector(`[data-id="${id}"] .tn`);if(!el)return;const t=TABS.find(x=>x.id===id);
  const inp=document.createElement('input');inp.className='tnin';inp.value=t.name;inp.setAttribute('aria-label','Query name');el.replaceWith(inp);inp.focus();inp.select();
- let done=false;const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();if(ok&&v&&v!==t.name){t.name=v.slice(0,60);saveTabs()}drawTabs()};
+ let done=false;const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();if(ok&&v&&v!==t.name){t.name=v.slice(0,60);delete t.emb;saveTabs()}drawTabs()};
  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false)});
  inp.addEventListener('blur',()=>fin(true));inp.addEventListener('click',e=>e.stopPropagation());inp.addEventListener('dblclick',e=>e.stopPropagation())}
 let lastClosed=null;
@@ -2414,7 +2414,7 @@ function setDialect(id){if(!isReady(id))return;DEF_DIALECT=id;try{localStorage.s
 
 /* ---- help: what the tool does, the demo video, version and credits.
    The video (Demo/video/sql-visualizer-demo.mp4, next to this page) is only fetched once the help is opened ---- */
-const APP_VERSION='1.3.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
+const APP_VERSION='1.4.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
 {const dlg=$('help'),v=$('hvid'),btn=$('helpb');let back=null;
  $('hver').textContent='version '+APP_VERSION;$('hvlink').href=VIDEO;
  const open=()=>{back=document.activeElement;if(!v.getAttribute('src')){v.preload='metadata';v.src=VIDEO}dlg.hidden=false;$('hclose').focus()};
@@ -2452,11 +2452,31 @@ const APP_VERSION='1.3.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
 {let st=null;try{st=JSON.parse(localStorage.getItem('tsql-viz-tabs')||'null')}catch(_){}
  /* the single 'Sample' tab that earlier versions opened, never edited: show the built-in samples instead */
  if(st&&Array.isArray(st.tabs)&&st.tabs.length===1&&st.tabs[0]&&st.tabs[0].name==='Sample'&&DEMO.tabs.length&&st.tabs[0].text===DEMO.tabs[0].query)st=null;
- if(st&&Array.isArray(st.tabs)&&st.tabs.length){TABS=st.tabs.map(s=>newTab(String(s.name||'Query'),String(s.text||''),{dialect:isReady(s.dialect)?s.dialect:'tsql',mode:isMode(s.mode)?s.mode:DEF_MODE,orient:isOrient(s.orient)?s.orient:DEF_ORIENT,coll:s.coll||[],exp:s.exp||[],off:s.off&&s.off.condensed?s.off:{condensed:{},extended:{}}}));const i=st.tabs.findIndex(s=>s.id===st.active);openTab(TABS[Math.max(0,i)].id)}
+ if(st&&Array.isArray(st.tabs)&&st.tabs.length){TABS=st.tabs.map(s=>newTab(String(s.name||'Query'),String(s.text||''),{dialect:isReady(s.dialect)?s.dialect:'tsql',mode:isMode(s.mode)?s.mode:DEF_MODE,orient:isOrient(s.orient)?s.orient:DEF_ORIENT,coll:s.coll||[],exp:s.exp||[],off:s.off&&s.off.condensed?s.off:{condensed:{},extended:{}},emb:typeof s.emb==='string'?s.emb:undefined}));const i=st.tabs.findIndex(s=>s.id===st.active);openTab(TABS[Math.max(0,i)].id)}
  else{let q=null,o=null;try{q=localStorage.getItem('tsql-viz-query');o=JSON.parse(localStorage.getItem('tsql-viz-off')||'null')}catch(_){}
   if(q&&q.trim()){const t=newTab('Query 1',q,{dialect:'tsql',off:o&&o.condensed?o:{condensed:{},extended:{}}});TABS=[t];openTab(t.id)}
   else{TABS=tabsFromFile(DEMO);if(!TABS.length)TABS=[newTab('Query 1','')];openTab(TABS[Math.min(Math.max(0,DEMO.active|0),TABS.length-1)].id)}}}
 window.addEventListener('pagehide',storeTabs);
+
+/* ---- embedding API (see README, "Embedding API"): the page that frames this one can load a query into a tab of its own ----
+   Only messages from the parent frame are read, whatever its origin: browsers keep the storage of a framed page apart for each
+   site that embeds it, and the text is handled like a pasted query. The page still sends nothing over the network.
+   Only a tab the API created (marked emb: the name asked for, kept by storeTabs, dropped when the visitor renames it) is reused:
+   the visitor's own tabs are never overwritten. A message with a query over 1 MB is ignored, so it cannot fill the storage quota
+   or freeze the page. */
+if(window.parent!==window){const P='sql-visualizer:',ready=()=>window.parent.postMessage({type:P+'ready',version:APP_VERSION},'*');
+ addEventListener('message',e=>{if(e.source!==window.parent)return;const m=e.data;if(!m||typeof m!=='object')return;
+  if(m.type===P+'ping'){ready();return}if(m.type!==P+'load')return;
+  if(typeof m.sql==='string'&&m.sql.length>1e6)return;
+  const de=document.documentElement;if(m.theme==='light'||m.theme==='dark')de.dataset.theme=m.theme;else if(m.theme==='auto')delete de.dataset.theme;
+  if(typeof m.sql!=='string')return;
+  const name=(typeof m.name==='string'&&m.name.trim()?m.name.trim():'Embedded query').slice(0,40);
+  stashTab();let t=TABS.find(x=>x.emb===name);if(!t){t=newTab(uniqName(name),'',{emb:name});TABS.push(t)}
+  Object.assign(t,{text:m.sql,coll:[],exp:[],off:{condensed:{},extended:{}},undo:[],redo:[],last:{t:m.sql,s:0,e:0},lastT:0,top:0});
+  if(isReady(m.dialect))t.dialect=m.dialect;
+  /* ACT=null: when t is already the active tab, openTab would otherwise stash the old editor text back over the new query */
+  ACT=null;openTab(t.id);saveTabs()});
+ ready()}
 }
 </script>
 </body>

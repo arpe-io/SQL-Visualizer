@@ -83,6 +83,31 @@ The blogs show the GitHub Pages version, <https://arpe-io.github.io/SQL-Visualiz
 
 The page still sends nothing: it only runs in the visitor's browser. Browsers keep the storage of a framed page apart for each site that embeds it, so the tabs a visitor keeps on one blog are not those of the other blog or of the GitHub Pages page.
 
+## Embedding API
+
+Another site can show the page in a frame and send it a query to draw. The page reads messages only from the window that frames it (from any origin) and answers only that window. It still makes no network request.
+
+```js
+const frame = document.querySelector('iframe'); // src="https://arpe-io.github.io/SQL-Visualizer/"
+addEventListener('message', (e) => {
+  if (e.source !== frame.contentWindow || e.data?.type !== 'sql-visualizer:ready') return;
+  frame.contentWindow.postMessage({
+    type: 'sql-visualizer:load',
+    sql: 'SELECT … FROM orders o JOIN customers c ON c.id = o.customer_id',
+    dialect: 'postgres',   // optional: tsql, postgres, oracle, mysql or duckdb; otherwise the tab keeps its dialect
+    theme: 'dark',         // optional: light, dark, or auto (follow the system)
+    name: 'My site',       // optional: the tab to fill, "Embedded query" if left out
+  }, 'https://arpe-io.github.io');
+});
+```
+
+- `sql-visualizer:ready` (with `version`) is sent to the parent once the page listens, and again in answer to `{ type: 'sql-visualizer:ping' }`, for a parent that starts listening after the frame has loaded.
+- `sql-visualizer:load` puts the query in the tab with that name, created on the first load and reused afterwards, and opens it. Only a tab created this way is reused: if the visitor already has a tab with that name, it is left alone and the new tab gets a free name ("My site (2)"); a tab the visitor renames becomes theirs. The folded branches, moved tables and undo history of the reused tab start afresh.
+- A `sql-visualizer:load` message with `theme` and no `sql` changes the colours without touching the tabs.
+- A message whose `sql` is longer than 1,000,000 characters is ignored.
+
+The arpe.io credit stays visible in the framed page, which meets the license condition.
+
 ## Changing the samples
 
 The samples are one file per dialect, `Demo/samples/<dialect>.json`, each a file saved with *Save…*. To change a set:

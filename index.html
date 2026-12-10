@@ -1153,6 +1153,522 @@ svg.stale #vp{pointer-events:none;opacity:.45}
   ]
 }
 </script>
+<script type="application/json" id="demo-snowflake">
+{
+  "app": "tsql-join-visualizer",
+  "version": 1,
+  "savedAt": "2026-12-10T12:00:00.000Z",
+  "dialect": "snowflake",
+  "mode": "extended",
+  "orient": "rl",
+  "active": 0,
+  "tabs": [
+    {
+      "name": "CTE",
+      "dialect": "snowflake",
+      "mode": "extended",
+      "orient": "tb",
+      "query": "WITH OrderTotals AS (\n    SELECT o.orderid,\n           o.custid,\n           SUM(od.qty * od.unitprice * (1 - od.discount)) AS val\n    FROM sales.orders AS o\n    INNER JOIN sales.orderdetails AS od ON o.orderid = od.orderid\n    GROUP BY o.orderid, o.custid\n),\nGrandTotal AS (\n    SELECT SUM(val) AS grandtotalval\n    FROM OrderTotals\n),\nCustomerTotals AS (\n    SELECT custid,\n           SUM(val) AS custtotalval\n    FROM OrderTotals\n    GROUP BY custid\n)\nSELECT o.orderid,\n       o.custid,\n       round(o.val, 2)::numeric(12, 2) AS val,\n       round(o.val / g.grandtotalval * 100.0, 2)::numeric(5, 2) AS pctall,\n       round(o.val / c.custtotalval * 100.0, 2)::numeric(5, 2) AS pctcust\nFROM OrderTotals AS o\nCROSS JOIN GrandTotal AS g\nINNER JOIN CustomerTotals AS c ON o.custid = c.custid;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "TPC-H Q8",
+      "dialect": "snowflake",
+      "mode": "extended",
+      "orient": "tb",
+      "query": "select\n    o_year,\n    sum(case when nation = 'BRAZIL' then volume else 0 end) / sum(volume) as mkt_share\nfrom (\n    select\n        extract(year from o.o_orderdate) as o_year,\n        l.l_extendedprice * (1 - l.l_discount) as volume,\n        n2.n_name as nation\n    from part p, supplier s, lineitem l, orders o, customer c, nation n1, nation n2, region r\n    where p.p_partkey = l.l_partkey\n        and s.s_suppkey = l.l_suppkey\n        and l.l_orderkey = o.o_orderkey\n        and o.o_custkey = c.c_custkey\n        and c.c_nationkey = n1.n_nationkey\n        and n1.n_regionkey = r.r_regionkey\n        and r.r_name = 'AMERICA'\n        and s.s_nationkey = n2.n_nationkey\n        and o.o_orderdate between date '1995-01-01' and date '1996-12-31'\n        and p.p_type = 'ECONOMY ANODIZED STEEL'\n) as all_nations\ngroup by o_year\norder by o_year;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "TPC-DS Q72",
+      "dialect": "snowflake",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "select i.i_item_desc,\n       w.w_warehouse_name,\n       d1.d_week_seq,\n       sum(case when p.p_promo_sk is null then 1 else 0 end) as no_promo,\n       sum(case when p.p_promo_sk is not null then 1 else 0 end) as promo,\n       count(*) as total_cnt\nfrom catalog_sales cs\njoin inventory inv on (cs.cs_item_sk = inv.inv_item_sk)\njoin warehouse w on (w.w_warehouse_sk = inv.inv_warehouse_sk)\njoin item i on (i.i_item_sk = cs.cs_item_sk)\njoin customer_demographics cd on (cs.cs_bill_cdemo_sk = cd.cd_demo_sk)\njoin household_demographics hd on (cs.cs_bill_hdemo_sk = hd.hd_demo_sk)\njoin date_dim d1 on (cs.cs_sold_date_sk = d1.d_date_sk)\njoin date_dim d2 on (inv.inv_date_sk = d2.d_date_sk)\njoin date_dim d3 on (cs.cs_ship_date_sk = d3.d_date_sk)\nleft outer join promotion p on (cs.cs_promo_sk = p.p_promo_sk)\nleft outer join catalog_returns cr on (cr.cr_item_sk = cs.cs_item_sk\n                                       and cr.cr_order_number = cs.cs_order_number)\nwhere d1.d_week_seq = d2.d_week_seq\n  and inv.inv_quantity_on_hand < cs.cs_quantity\n  and d3.d_date > d1.d_date + 5\n  and hd.hd_buy_potential = '>10000'\n  and d1.d_year = 1999\n  and cd.cd_marital_status = 'D'\ngroup by i.i_item_desc, w.w_warehouse_name, d1.d_week_seq\norder by total_cnt desc nulls first, i.i_item_desc nulls first, w.w_warehouse_name nulls first, d1.d_week_seq nulls first\nlimit 100;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "EF Core",
+      "dialect": "snowflake",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT t.\"Id\", t.\"CreatedAt\", t.\"CustomerId\", t.\"Status\", t.\"TotalAmount\", t.\"Id0\", t.\"Email\", t.\"FirstName\", t.\"LastName\", t.\"Id1\", t.\"City\", t.\"CountryCode\", t.\"Line1\", t.\"PostalCode\", t.\"Id2\", t.\"Name\", t5.\"OrderId\", t5.\"ChangedAt\", t5.\"NewStatus\", (\n    SELECT COUNT(*)\n    FROM \"Support\".\"Tickets\" AS t6\n    WHERE t.\"Id\" = t6.\"OrderId\" AND t6.\"Status\" <> 3) AS \"OpenTickets\", EXISTS (\n        SELECT 1\n        FROM \"Billing\".\"Refunds\" AS r\n        WHERE t.\"Id\" = r.\"OrderId\") AS \"HasRefund\", t0.\"Id\", t0.\"OrderId\", t0.\"ProductId\", t0.\"Quantity\", t0.\"UnitPrice\", t0.\"Id0\", t0.\"CategoryId\", t0.\"Name\", t0.\"Sku\", t0.\"Id1\", t0.\"Name0\", t0.\"ParentCategoryId\", t0.\"Id00\", t0.\"Name00\", t1.\"Id\", t1.\"CarrierId\", t1.\"OrderId\", t1.\"ShippedAt\", t1.\"TrackingNumber\", t1.\"Id0\", t1.\"Name\", p1.\"Id\", p1.\"Amount\", p1.\"OrderId\", p1.\"PaidAt\", p1.\"PaymentMethodId\"\nFROM (\n    SELECT o.\"Id\", o.\"CreatedAt\", o.\"CustomerId\", o.\"Status\", o.\"TotalAmount\", c.\"Id\" AS \"Id0\", c.\"Email\", c.\"FirstName\", c.\"LastName\", a.\"Id\" AS \"Id1\", a.\"City\", a.\"CountryCode\", a.\"Line1\", a.\"PostalCode\", s.\"Id\" AS \"Id2\", s.\"Name\"\n    FROM \"Sales\".\"Orders\" AS o\n    INNER JOIN \"Sales\".\"Customers\" AS c ON o.\"CustomerId\" = c.\"Id\"\n    LEFT JOIN \"Sales\".\"Addresses\" AS a ON c.\"BillingAddressId\" = a.\"Id\"\n    LEFT JOIN \"Sales\".\"Stores\" AS s ON o.\"StoreId\" = s.\"Id\"\n    WHERE ARRAY_CONTAINS(o.\"Status\"::VARIANT, ?) AND o.\"CreatedAt\" >= ? AND NOT (c.\"IsDeleted\") AND EXISTS (\n        SELECT 1\n        FROM \"Sales\".\"OrderLines\" AS o0\n        INNER JOIN \"Catalog\".\"Products\" AS p ON o0.\"ProductId\" = p.\"Id\"\n        WHERE o.\"Id\" = o0.\"OrderId\" AND NOT (p.\"IsDiscontinued\"))\n    ORDER BY o.\"CreatedAt\" DESC\n    LIMIT ? OFFSET ?\n) AS t\nLEFT JOIN (\n    SELECT t4.\"OrderId\", t4.\"ChangedAt\", t4.\"NewStatus\"\n    FROM (\n        SELECT o2.\"OrderId\", o2.\"ChangedAt\", o2.\"NewStatus\", ROW_NUMBER() OVER(PARTITION BY o2.\"OrderId\" ORDER BY o2.\"ChangedAt\" DESC) AS \"row\"\n        FROM \"Sales\".\"OrderStatusHistory\" AS o2\n    ) AS t4\n    WHERE t4.\"row\" <= 1\n) AS t5 ON t.\"Id\" = t5.\"OrderId\"\nLEFT JOIN (\n    SELECT o1.\"Id\", o1.\"OrderId\", o1.\"ProductId\", o1.\"Quantity\", o1.\"UnitPrice\", p0.\"Id\" AS \"Id0\", p0.\"CategoryId\", p0.\"Name\", p0.\"Sku\", c0.\"Id\" AS \"Id1\", c0.\"Name\" AS \"Name0\", c0.\"ParentCategoryId\", c1.\"Id\" AS \"Id00\", c1.\"Name\" AS \"Name00\"\n    FROM \"Sales\".\"OrderLines\" AS o1\n    INNER JOIN \"Catalog\".\"Products\" AS p0 ON o1.\"ProductId\" = p0.\"Id\"\n    INNER JOIN \"Catalog\".\"Categories\" AS c0 ON p0.\"CategoryId\" = c0.\"Id\"\n    LEFT JOIN \"Catalog\".\"Categories\" AS c1 ON c0.\"ParentCategoryId\" = c1.\"Id\"\n) AS t0 ON t.\"Id\" = t0.\"OrderId\"\nLEFT JOIN (\n    SELECT s1.\"Id\", s1.\"CarrierId\", s1.\"OrderId\", s1.\"ShippedAt\", s1.\"TrackingNumber\", c2.\"Id\" AS \"Id0\", c2.\"Name\"\n    FROM \"Logistics\".\"Shipments\" AS s1\n    INNER JOIN \"Logistics\".\"Carriers\" AS c2 ON s1.\"CarrierId\" = c2.\"Id\"\n) AS t1 ON t.\"Id\" = t1.\"OrderId\"\nLEFT JOIN \"Billing\".\"Payments\" AS p1 ON t.\"Id\" = p1.\"OrderId\"\nORDER BY t.\"CreatedAt\" DESC, t.\"Id\", t.\"Id0\", t.\"Id1\", t.\"Id2\", t5.\"OrderId\", t0.\"Id\", t0.\"Id0\", t0.\"Id1\", t0.\"Id00\", t1.\"Id\", t1.\"Id0\"\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "DSS",
+      "dialect": "snowflake",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT\n    admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME,\n    admbowh.VW_PAYS.LB_PAYS,\n    admbowh.VW_DIVISION.LB_DIVISION,\n    admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION,\n    admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE,\n    admbowh.VW_MARQUE.LB_MARQUE,\n    admbowh.VW_SEGMENT.LB_SEGMENT,\n    admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL,\n    admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE,\n    admbowh.VW_FAMILLE.LB_FAMILLE,\n    admbowh.VW_FAMILLE.CD_FAMILLE,\n    admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE,\n    admbowh.VW_GAMME.CD_GAMME,\n    admbowh.VW_GAMME.LB_GAMME,\n    admbowh.VW_PHASE.LB_PHASE,\n    admbowh.PRODUCT.STOCK_CODE,\n    admbowh.PRODUCT.PRODUCT_NAME,\n    admbowh.VW_FORMAT.LB_FORMAT,\n    admbowh.TIME_DAYS.YEAR_NO,\n    to_char(admbowh.TIME_DAYS.DAY_DATE, 'MM'),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM0_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM1_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM2_CNS),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM2),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM2),\n    DIRECTION_REGION.EMPLOYEE_ID,\n    admbowh.EMPLOYEE.EMPLOYEE_NAME,\n    admbowh.EMPLOYEE.EMPLOYEE_ID,\n    CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end,\n    admbowh.VW_COULEUR.LB_COULEUR,\n    admbowh.VW_ASPECT.LB_ASPECT\nFROM admbowh.EMPLOYEE\nRIGHT JOIN admbowh.V33_AGR_CA_1050\n    ON (admbowh.EMPLOYEE.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_CHEF_SECTEUR AND admbowh.V33_AGR_CA_1050.TYPE_CA = 'C')\nINNER JOIN admbowh.VW_PAYS\n    ON (admbowh.V33_AGR_CA_1050.ID_PAYS = admbowh.VW_PAYS.ID_PAYS)\nINNER JOIN admbowh.TIME_DAYS\n    ON (admbowh.V33_AGR_CA_1050.DT_PERIODE = admbowh.TIME_DAYS.DAY_DATE)\nINNER JOIN admbowh.VW_SUPER_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.VW_SUPER_FAMILLE.ID_SUPER_FAMILLE)\nINNER JOIN admbowh.VW_SUPER_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_MARQUE = admbowh.VW_SUPER_MARQUE.ID_SUPER_MARQUE)\nINNER JOIN admbowh.VW_SEGMENT\n    ON (admbowh.V33_AGR_CA_1050.ID_SEGMENT = admbowh.VW_SEGMENT.ID_SEGMENT)\nINNER JOIN admbowh.VW_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_FAMILLE = admbowh.VW_FAMILLE.ID_FAMILLE)\nINNER JOIN admbowh.LEGAL_ENTITY\n    ON (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_KEY = admbowh.V33_AGR_CA_1050.ID_SOCIETE)\nINNER JOIN admbowh.VW_SOUS_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SOUS_FAMILLE = admbowh.VW_SOUS_FAMILLE.ID_SOUS_FAMILLE)\nINNER JOIN admbowh.VW_FORMAT\n    ON (admbowh.V33_AGR_CA_1050.ID_FORMAT = admbowh.VW_FORMAT.ID_FORMAT)\nINNER JOIN admbowh.PRODUCT\n    ON (admbowh.V33_AGR_CA_1050.ID_ARTICLE = admbowh.PRODUCT.PRODUCT_KEY)\nINNER JOIN admbowh.VW_COULEUR\n    ON (admbowh.PRODUCT.V33_ID_COULEUR = admbowh.VW_COULEUR.ID_COULEUR)\nINNER JOIN admbowh.VW_ASPECT\n    ON (admbowh.PRODUCT.V33_ID_ASPECT = admbowh.VW_ASPECT.ID_ASPECT)\nINNER JOIN admbowh.VW_PHASE\n    ON (admbowh.PRODUCT.V33_ID_PHASE = admbowh.VW_PHASE.ID_PHASE)\nINNER JOIN admbowh.VW_SOUS_DIVISION\n    ON (admbowh.VW_SOUS_DIVISION.ID_SOUS_DIVISION = admbowh.V33_AGR_CA_1050.ID_SOUS_DIVISION)\nINNER JOIN admbowh.VW_DIVISION\n    ON (admbowh.VW_DIVISION.ID_DIVISION = admbowh.V33_AGR_CA_1050.ID_DIVISION)\nINNER JOIN admbowh.EMPLOYEE DIRECTION_REGION\n    ON (DIRECTION_REGION.EMPLOYEE_ROLE = 'DR' AND DIRECTION_REGION.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_DIR_REGION_CS)\nINNER JOIN admbowh.VW_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_MARQUE = admbowh.VW_MARQUE.ID_MARQUE)\nINNER JOIN admbowh.VW_NATION_EXPORT\n    ON (admbowh.VW_NATION_EXPORT.ID_NATION_EXPORT = admbowh.V33_AGR_CA_1050.ID_NATION_EXPORT)\nINNER JOIN admbowh.VW_GAMME\n    ON (admbowh.V33_AGR_CA_1050.ID_GAMME = admbowh.VW_GAMME.ID_GAMME)\nINNER JOIN admbowh.CORRES_SFAM_SEGCIAL\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.CORRES_SFAM_SEGCIAL.ID_SUPER_FAMILLE)\nWHERE (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_CODE IN (1) AND admbowh.VW_DIVISION.CD_DIVISION IN ('01   ') AND admbowh.TIME_DAYS.YEAR_NO = '2013' AND to_char(admbowh.TIME_DAYS.DAY_DATE, 'MM') BETWEEN '01' AND '12' AND admbowh.VW_SUPER_MARQUE.CD_SUPER_MARQUE IN ('L'))\nGROUP BY admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME, admbowh.VW_PAYS.LB_PAYS, admbowh.VW_DIVISION.LB_DIVISION, admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION, admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE, admbowh.VW_MARQUE.LB_MARQUE, admbowh.VW_SEGMENT.LB_SEGMENT, admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL, admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE, admbowh.VW_FAMILLE.LB_FAMILLE, admbowh.VW_FAMILLE.CD_FAMILLE, admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE, admbowh.VW_GAMME.CD_GAMME, admbowh.VW_GAMME.LB_GAMME, admbowh.VW_PHASE.LB_PHASE, admbowh.PRODUCT.STOCK_CODE, admbowh.PRODUCT.PRODUCT_NAME, admbowh.VW_FORMAT.LB_FORMAT, admbowh.TIME_DAYS.YEAR_NO, to_char(admbowh.TIME_DAYS.DAY_DATE, 'MM'), DIRECTION_REGION.EMPLOYEE_ID, admbowh.EMPLOYEE.EMPLOYEE_NAME, admbowh.EMPLOYEE.EMPLOYEE_ID, CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end, admbowh.VW_COULEUR.LB_COULEUR, admbowh.VW_ASPECT.LB_ASPECT\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "INDUS",
+      "dialect": "snowflake",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT\n    dbo.SegmentRequirement.SegmentRequirementGlobalId AS RefTournee,\n    dbo.SegmentRequirement.ID AS Tournee,\n    SegmentRequirement_1.SegmentRequirementGlobalId AS RefComp,\n    SegmentRequirement_1.ID AS NumComp,\n    SegmentRequirement_2.ID AS Groupage,\n    md.Name AS MatiereID,\n    EquSrc.ID AS CuveOrigine,\n    mr.Quantity AS VolumeCuveOrigine,\n    UOMSrc.Name AS UOM_Volume,\n    mrpv1.ValueString AS CodeProduitOrigine,\n    mrpv2.ValueString AS FamilleProduitOrigine,\n    mrpv3.ValueString AS cdCepage,\n    mrpv4.ValueString AS cdFraction,\n    mrpv5.ValueString AS cdCru,\n    mrpv6.ValueString AS FamilleCru,\n    mrpv7.ValueString AS GrandeFamilleCru,\n    mrpv8.ValueString AS Marcs,\n    mrpv9.ValueString AS GUIDTiersOrigine,\n    mrpv10.ValueString AS CodeTiersOrigine,\n    mrpv11.ValueString AS OrigineRaisinVin,\n    mrpv12.ValueString AS CritereQualiFiliere,\n    mrpv13.ValueString AS CritereQualiSulfi,\n    mrpv14.ValueString AS CritereQualiDefaut,\n    dbo.Value.ValueString AS EchantillonID\nFROM dbo.Value\nRIGHT OUTER JOIN dbo.SegmentParameter\n    ON dbo.Value.ValueGlobalId = dbo.SegmentParameter.ValueGlobalId\nRIGHT OUTER JOIN dbo.OperationsSchedule AS osc\n    INNER JOIN dbo.OperationsRequest AS ore\n        ON ore.OperationsScheduleGlobalId = osc.OperationsScheduleGlobalId\n        AND osc.OperationsTypeGlobalId IN (\n            SELECT\n                OperationsTypeGlobalId\n            FROM dbo.OperationsType\n            WHERE (ID = 'DetailComp'))\n    INNER JOIN dbo.SegmentRequirement\n        ON dbo.SegmentRequirement.OperationsRequestGlobalId = ore.OperationsRequestGlobalId\n    INNER JOIN dbo.JobOrder\n        ON dbo.JobOrder.SegmentRequirementGlobalId = dbo.SegmentRequirement.SegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_1\n        ON dbo.SegmentRequirement.SegmentRequirementGlobalId = SegmentRequirement_1.ParentSegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_2\n        ON SegmentRequirement_1.SegmentRequirementGlobalId = SegmentRequirement_2.ParentSegmentRequirementGlobalId\n    ON dbo.SegmentParameter.SegmentRequirementGlobalId = SegmentRequirement_1.SegmentRequirementGlobalId\n    AND dbo.SegmentParameter.ID = 'EchantillonID'\nLEFT OUTER JOIN dbo.MaterialRequirement AS mr\n    ON mr.SegmentRequirementGlobalId = SegmentRequirement_2.SegmentRequirementGlobalId\nLEFT OUTER JOIN dbo.MaterialDefinition AS md\n    ON mr.MaterialDefinitionGlobalId = md.MaterialDefinitionGlobalId\nLEFT OUTER JOIN dbo.Equipment AS EquSrc\n    ON mr.StorageLocationGlobalId = EquSrc.EquipmentGlobalId\nLEFT OUTER JOIN dbo.UnitOfMeasure AS UOMSrc\n    ON mr.UnitOfMeasureGlobalId = UOMSrc.UnitOfMeasureGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp1\n    ON mr.MaterialRequirementGlobalId = mrp1.MaterialRequirementGlobalId\n    AND mrp1.ID = 'CodeProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv1\n    ON mrpv1.ValueGlobalId = mrp1.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp2\n    ON mr.MaterialRequirementGlobalId = mrp2.MaterialRequirementGlobalId\n    AND mrp2.ID = 'FamilleProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv2\n    ON mrpv2.ValueGlobalId = mrp2.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp3\n    ON mr.MaterialRequirementGlobalId = mrp3.MaterialRequirementGlobalId\n    AND mrp3.ID = 'cdCepage'\nLEFT OUTER JOIN dbo.Value AS mrpv3\n    ON mrpv3.ValueGlobalId = mrp3.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp4\n    ON mr.MaterialRequirementGlobalId = mrp4.MaterialRequirementGlobalId\n    AND mrp4.ID = 'cdFraction'\nLEFT OUTER JOIN dbo.Value AS mrpv4\n    ON mrpv4.ValueGlobalId = mrp4.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp5\n    ON mr.MaterialRequirementGlobalId = mrp5.MaterialRequirementGlobalId\n    AND mrp5.ID = 'cdCru'\nLEFT OUTER JOIN dbo.Value AS mrpv5\n    ON mrpv5.ValueGlobalId = mrp5.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp6\n    ON mr.MaterialRequirementGlobalId = mrp6.MaterialRequirementGlobalId\n    AND mrp6.ID = 'FamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv6\n    ON mrpv6.ValueGlobalId = mrp6.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp7\n    ON mr.MaterialRequirementGlobalId = mrp7.MaterialRequirementGlobalId\n    AND mrp7.ID = 'GrandeFamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv7\n    ON mrpv7.ValueGlobalId = mrp7.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp8\n    ON mr.MaterialRequirementGlobalId = mrp8.MaterialRequirementGlobalId\n    AND mrp8.ID = 'Marcs'\nLEFT OUTER JOIN dbo.Value AS mrpv8\n    ON mrpv8.ValueGlobalId = mrp8.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp9\n    ON mr.MaterialRequirementGlobalId = mrp9.MaterialRequirementGlobalId\n    AND mrp9.ID = 'GUIDTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv9\n    ON mrpv9.ValueGlobalId = mrp9.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp10\n    ON mr.MaterialRequirementGlobalId = mrp10.MaterialRequirementGlobalId\n    AND mrp10.ID = 'CodeTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv10\n    ON mrpv10.ValueGlobalId = mrp10.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp11\n    ON mr.MaterialRequirementGlobalId = mrp11.MaterialRequirementGlobalId\n    AND mrp11.ID = 'OrigineRaisinVin'\nLEFT OUTER JOIN dbo.Value AS mrpv11\n    ON mrpv11.ValueGlobalId = mrp11.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp12\n    ON mr.MaterialRequirementGlobalId = mrp12.MaterialRequirementGlobalId\n    AND mrp12.ID = 'CritereQualiFiliere'\nLEFT OUTER JOIN dbo.Value AS mrpv12\n    ON mrpv12.ValueGlobalId = mrp12.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp13\n    ON mr.MaterialRequirementGlobalId = mrp13.MaterialRequirementGlobalId\n    AND mrp13.ID = 'CritereQualiSulfi'\nLEFT OUTER JOIN dbo.Value AS mrpv13\n    ON mrpv13.ValueGlobalId = mrp13.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp14\n    ON mr.MaterialRequirementGlobalId = mrp14.MaterialRequirementGlobalId\n    AND mrp14.ID = 'CritereQualiDefaut'\nLEFT OUTER JOIN dbo.Value AS mrpv14\n    ON mrpv14.ValueGlobalId = mrp14.ValueGlobalId\n",
+      "collapsed": [
+        "0:mr"
+      ],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {},
+        "extended-lr": {
+          "0:osc": {
+            "dx": 412.0806106587951,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": 69.00878885977721,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": 64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": -108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": 20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": 9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": -15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": -24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": -14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": 401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        },
+        "extended-rl": {
+          "0:osc": {
+            "dx": -412.08061065879514,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": -69.00878885977716,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": -64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": 108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": -20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": -9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": 15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": 24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": 14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": -401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        },
+        "extended-tb": {}
+      }
+    }
+  ]
+}
+</script>
+<script type="application/json" id="demo-databricks">
+{
+  "app": "tsql-join-visualizer",
+  "version": 1,
+  "savedAt": "2026-12-10T12:00:00.000Z",
+  "dialect": "databricks",
+  "mode": "extended",
+  "orient": "rl",
+  "active": 0,
+  "tabs": [
+    {
+      "name": "CTE",
+      "dialect": "databricks",
+      "mode": "extended",
+      "orient": "tb",
+      "query": "WITH OrderTotals AS (\n    SELECT o.orderid,\n           o.custid,\n           SUM(od.qty * od.unitprice * (1 - od.discount)) AS val\n    FROM sales.orders AS o\n    INNER JOIN sales.orderdetails AS od ON o.orderid = od.orderid\n    GROUP BY o.orderid, o.custid\n),\nGrandTotal AS (\n    SELECT SUM(val) AS grandtotalval\n    FROM OrderTotals\n),\nCustomerTotals AS (\n    SELECT custid,\n           SUM(val) AS custtotalval\n    FROM OrderTotals\n    GROUP BY custid\n)\nSELECT o.orderid,\n       o.custid,\n       CAST(o.val AS DECIMAL(12, 2)) AS val,\n       CAST(o.val / g.grandtotalval * 100.0 AS DECIMAL(5, 2)) AS pctall,\n       CAST(o.val / c.custtotalval * 100.0 AS DECIMAL(5, 2)) AS pctcust\nFROM OrderTotals AS o\nCROSS JOIN GrandTotal AS g\nINNER JOIN CustomerTotals AS c ON o.custid = c.custid;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "TPC-H Q8",
+      "dialect": "databricks",
+      "mode": "extended",
+      "orient": "tb",
+      "query": "select\n    o_year,\n    sum(case when nation = 'BRAZIL' then volume else 0 end) / sum(volume) as mkt_share\nfrom (\n    select\n        extract(year from o.o_orderdate) as o_year,\n        l.l_extendedprice * (1 - l.l_discount) as volume,\n        n2.n_name as nation\n    from part p, supplier s, lineitem l, orders o, customer c, nation n1, nation n2, region r\n    where p.p_partkey = l.l_partkey\n        and s.s_suppkey = l.l_suppkey\n        and l.l_orderkey = o.o_orderkey\n        and o.o_custkey = c.c_custkey\n        and c.c_nationkey = n1.n_nationkey\n        and n1.n_regionkey = r.r_regionkey\n        and r.r_name = 'AMERICA'\n        and s.s_nationkey = n2.n_nationkey\n        and o.o_orderdate between date '1995-01-01' and date '1996-12-31'\n        and p.p_type = 'ECONOMY ANODIZED STEEL'\n) as all_nations\ngroup by o_year\norder by o_year;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "TPC-DS Q72",
+      "dialect": "databricks",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "select i.i_item_desc,\n       w.w_warehouse_name,\n       d1.d_week_seq,\n       sum(case when p.p_promo_sk is null then 1 else 0 end) as no_promo,\n       sum(case when p.p_promo_sk is not null then 1 else 0 end) as promo,\n       count(*) as total_cnt\nfrom catalog_sales cs\njoin inventory inv on (cs.cs_item_sk = inv.inv_item_sk)\njoin warehouse w on (w.w_warehouse_sk = inv.inv_warehouse_sk)\njoin item i on (i.i_item_sk = cs.cs_item_sk)\njoin customer_demographics cd on (cs.cs_bill_cdemo_sk = cd.cd_demo_sk)\njoin household_demographics hd on (cs.cs_bill_hdemo_sk = hd.hd_demo_sk)\njoin date_dim d1 on (cs.cs_sold_date_sk = d1.d_date_sk)\njoin date_dim d2 on (inv.inv_date_sk = d2.d_date_sk)\njoin date_dim d3 on (cs.cs_ship_date_sk = d3.d_date_sk)\nleft outer join promotion p on (cs.cs_promo_sk = p.p_promo_sk)\nleft outer join catalog_returns cr on (cr.cr_item_sk = cs.cs_item_sk\n                                       and cr.cr_order_number = cs.cs_order_number)\nwhere d1.d_week_seq = d2.d_week_seq\n  and inv.inv_quantity_on_hand < cs.cs_quantity\n  and d3.d_date > d1.d_date + 5\n  and hd.hd_buy_potential = '>10000'\n  and d1.d_year = 1999\n  and cd.cd_marital_status = 'D'\ngroup by i.i_item_desc, w.w_warehouse_name, d1.d_week_seq\norder by total_cnt desc nulls first, i.i_item_desc nulls first, w.w_warehouse_name nulls first, d1.d_week_seq nulls first\nlimit 100;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "EF Core",
+      "dialect": "databricks",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT t.`Id`, t.`CreatedAt`, t.`CustomerId`, t.`Status`, t.`TotalAmount`, t.`Id0`, t.`Email`, t.`FirstName`, t.`LastName`, t.`Id1`, t.`City`, t.`CountryCode`, t.`Line1`, t.`PostalCode`, t.`Id2`, t.`Name`, t5.`OrderId`, t5.`ChangedAt`, t5.`NewStatus`, (\n    SELECT COUNT(*)\n    FROM `Support`.`Tickets` AS t6\n    WHERE t.`Id` = t6.`OrderId` AND t6.`Status` <> 3) AS `OpenTickets`, EXISTS (\n        SELECT 1\n        FROM `Billing`.`Refunds` AS r\n        WHERE t.`Id` = r.`OrderId`) AS `HasRefund`, t0.`Id`, t0.`OrderId`, t0.`ProductId`, t0.`Quantity`, t0.`UnitPrice`, t0.`Id0`, t0.`CategoryId`, t0.`Name`, t0.`Sku`, t0.`Id1`, t0.`Name0`, t0.`ParentCategoryId`, t0.`Id00`, t0.`Name00`, t1.`Id`, t1.`CarrierId`, t1.`OrderId`, t1.`ShippedAt`, t1.`TrackingNumber`, t1.`Id0`, t1.`Name`, p1.`Id`, p1.`Amount`, p1.`OrderId`, p1.`PaidAt`, p1.`PaymentMethodId`\nFROM (\n    SELECT o.`Id`, o.`CreatedAt`, o.`CustomerId`, o.`Status`, o.`TotalAmount`, c.`Id` AS `Id0`, c.`Email`, c.`FirstName`, c.`LastName`, a.`Id` AS `Id1`, a.`City`, a.`CountryCode`, a.`Line1`, a.`PostalCode`, s.`Id` AS `Id2`, s.`Name`\n    FROM `Sales`.`Orders` AS o\n    INNER JOIN `Sales`.`Customers` AS c ON o.`CustomerId` = c.`Id`\n    LEFT JOIN `Sales`.`Addresses` AS a ON c.`BillingAddressId` = a.`Id`\n    LEFT JOIN `Sales`.`Stores` AS s ON o.`StoreId` = s.`Id`\n    WHERE array_contains(:statuses, o.`Status`) AND o.`CreatedAt` >= :from AND NOT (c.`IsDeleted`) AND EXISTS (\n        SELECT 1\n        FROM `Sales`.`OrderLines` AS o0\n        INNER JOIN `Catalog`.`Products` AS p ON o0.`ProductId` = p.`Id`\n        WHERE o.`Id` = o0.`OrderId` AND NOT (p.`IsDiscontinued`))\n    ORDER BY o.`CreatedAt` DESC\n    LIMIT :take OFFSET :skip\n) AS t\nLEFT JOIN (\n    SELECT t4.`OrderId`, t4.`ChangedAt`, t4.`NewStatus`\n    FROM (\n        SELECT o2.`OrderId`, o2.`ChangedAt`, o2.`NewStatus`, ROW_NUMBER() OVER(PARTITION BY o2.`OrderId` ORDER BY o2.`ChangedAt` DESC) AS `row`\n        FROM `Sales`.`OrderStatusHistory` AS o2\n    ) AS t4\n    WHERE t4.`row` <= 1\n) AS t5 ON t.`Id` = t5.`OrderId`\nLEFT JOIN (\n    SELECT o1.`Id`, o1.`OrderId`, o1.`ProductId`, o1.`Quantity`, o1.`UnitPrice`, p0.`Id` AS `Id0`, p0.`CategoryId`, p0.`Name`, p0.`Sku`, c0.`Id` AS `Id1`, c0.`Name` AS `Name0`, c0.`ParentCategoryId`, c1.`Id` AS `Id00`, c1.`Name` AS `Name00`\n    FROM `Sales`.`OrderLines` AS o1\n    INNER JOIN `Catalog`.`Products` AS p0 ON o1.`ProductId` = p0.`Id`\n    INNER JOIN `Catalog`.`Categories` AS c0 ON p0.`CategoryId` = c0.`Id`\n    LEFT JOIN `Catalog`.`Categories` AS c1 ON c0.`ParentCategoryId` = c1.`Id`\n) AS t0 ON t.`Id` = t0.`OrderId`\nLEFT JOIN (\n    SELECT s1.`Id`, s1.`CarrierId`, s1.`OrderId`, s1.`ShippedAt`, s1.`TrackingNumber`, c2.`Id` AS `Id0`, c2.`Name`\n    FROM `Logistics`.`Shipments` AS s1\n    INNER JOIN `Logistics`.`Carriers` AS c2 ON s1.`CarrierId` = c2.`Id`\n) AS t1 ON t.`Id` = t1.`OrderId`\nLEFT JOIN `Billing`.`Payments` AS p1 ON t.`Id` = p1.`OrderId`\nORDER BY t.`CreatedAt` DESC, t.`Id`, t.`Id0`, t.`Id1`, t.`Id2`, t5.`OrderId`, t0.`Id`, t0.`Id0`, t0.`Id1`, t0.`Id00`, t1.`Id`, t1.`Id0`\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "DSS",
+      "dialect": "databricks",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT\n    admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME,\n    admbowh.VW_PAYS.LB_PAYS,\n    admbowh.VW_DIVISION.LB_DIVISION,\n    admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION,\n    admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE,\n    admbowh.VW_MARQUE.LB_MARQUE,\n    admbowh.VW_SEGMENT.LB_SEGMENT,\n    admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL,\n    admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE,\n    admbowh.VW_FAMILLE.LB_FAMILLE,\n    admbowh.VW_FAMILLE.CD_FAMILLE,\n    admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE,\n    admbowh.VW_GAMME.CD_GAMME,\n    admbowh.VW_GAMME.LB_GAMME,\n    admbowh.VW_PHASE.LB_PHASE,\n    admbowh.PRODUCT.STOCK_CODE,\n    admbowh.PRODUCT.PRODUCT_NAME,\n    admbowh.VW_FORMAT.LB_FORMAT,\n    admbowh.TIME_DAYS.YEAR_NO,\n    date_format(admbowh.TIME_DAYS.DAY_DATE, 'MM'),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM0_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM1_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM2_CNS),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM2),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM2),\n    DIRECTION_REGION.EMPLOYEE_ID,\n    admbowh.EMPLOYEE.EMPLOYEE_NAME,\n    admbowh.EMPLOYEE.EMPLOYEE_ID,\n    CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end,\n    admbowh.VW_COULEUR.LB_COULEUR,\n    admbowh.VW_ASPECT.LB_ASPECT\nFROM admbowh.EMPLOYEE\nRIGHT JOIN admbowh.V33_AGR_CA_1050\n    ON (admbowh.EMPLOYEE.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_CHEF_SECTEUR AND admbowh.V33_AGR_CA_1050.TYPE_CA = 'C')\nINNER JOIN admbowh.VW_PAYS\n    ON (admbowh.V33_AGR_CA_1050.ID_PAYS = admbowh.VW_PAYS.ID_PAYS)\nINNER JOIN admbowh.TIME_DAYS\n    ON (admbowh.V33_AGR_CA_1050.DT_PERIODE = admbowh.TIME_DAYS.DAY_DATE)\nINNER JOIN admbowh.VW_SUPER_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.VW_SUPER_FAMILLE.ID_SUPER_FAMILLE)\nINNER JOIN admbowh.VW_SUPER_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_MARQUE = admbowh.VW_SUPER_MARQUE.ID_SUPER_MARQUE)\nINNER JOIN admbowh.VW_SEGMENT\n    ON (admbowh.V33_AGR_CA_1050.ID_SEGMENT = admbowh.VW_SEGMENT.ID_SEGMENT)\nINNER JOIN admbowh.VW_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_FAMILLE = admbowh.VW_FAMILLE.ID_FAMILLE)\nINNER JOIN admbowh.LEGAL_ENTITY\n    ON (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_KEY = admbowh.V33_AGR_CA_1050.ID_SOCIETE)\nINNER JOIN admbowh.VW_SOUS_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SOUS_FAMILLE = admbowh.VW_SOUS_FAMILLE.ID_SOUS_FAMILLE)\nINNER JOIN admbowh.VW_FORMAT\n    ON (admbowh.V33_AGR_CA_1050.ID_FORMAT = admbowh.VW_FORMAT.ID_FORMAT)\nINNER JOIN admbowh.PRODUCT\n    ON (admbowh.V33_AGR_CA_1050.ID_ARTICLE = admbowh.PRODUCT.PRODUCT_KEY)\nINNER JOIN admbowh.VW_COULEUR\n    ON (admbowh.PRODUCT.V33_ID_COULEUR = admbowh.VW_COULEUR.ID_COULEUR)\nINNER JOIN admbowh.VW_ASPECT\n    ON (admbowh.PRODUCT.V33_ID_ASPECT = admbowh.VW_ASPECT.ID_ASPECT)\nINNER JOIN admbowh.VW_PHASE\n    ON (admbowh.PRODUCT.V33_ID_PHASE = admbowh.VW_PHASE.ID_PHASE)\nINNER JOIN admbowh.VW_SOUS_DIVISION\n    ON (admbowh.VW_SOUS_DIVISION.ID_SOUS_DIVISION = admbowh.V33_AGR_CA_1050.ID_SOUS_DIVISION)\nINNER JOIN admbowh.VW_DIVISION\n    ON (admbowh.VW_DIVISION.ID_DIVISION = admbowh.V33_AGR_CA_1050.ID_DIVISION)\nINNER JOIN admbowh.EMPLOYEE DIRECTION_REGION\n    ON (DIRECTION_REGION.EMPLOYEE_ROLE = 'DR' AND DIRECTION_REGION.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_DIR_REGION_CS)\nINNER JOIN admbowh.VW_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_MARQUE = admbowh.VW_MARQUE.ID_MARQUE)\nINNER JOIN admbowh.VW_NATION_EXPORT\n    ON (admbowh.VW_NATION_EXPORT.ID_NATION_EXPORT = admbowh.V33_AGR_CA_1050.ID_NATION_EXPORT)\nINNER JOIN admbowh.VW_GAMME\n    ON (admbowh.V33_AGR_CA_1050.ID_GAMME = admbowh.VW_GAMME.ID_GAMME)\nINNER JOIN admbowh.CORRES_SFAM_SEGCIAL\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.CORRES_SFAM_SEGCIAL.ID_SUPER_FAMILLE)\nWHERE (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_CODE IN (1) AND admbowh.VW_DIVISION.CD_DIVISION IN ('01   ') AND admbowh.TIME_DAYS.YEAR_NO = '2013' AND date_format(admbowh.TIME_DAYS.DAY_DATE, 'MM') BETWEEN '01' AND '12' AND admbowh.VW_SUPER_MARQUE.CD_SUPER_MARQUE IN ('L'))\nGROUP BY admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME, admbowh.VW_PAYS.LB_PAYS, admbowh.VW_DIVISION.LB_DIVISION, admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION, admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE, admbowh.VW_MARQUE.LB_MARQUE, admbowh.VW_SEGMENT.LB_SEGMENT, admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL, admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE, admbowh.VW_FAMILLE.LB_FAMILLE, admbowh.VW_FAMILLE.CD_FAMILLE, admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE, admbowh.VW_GAMME.CD_GAMME, admbowh.VW_GAMME.LB_GAMME, admbowh.VW_PHASE.LB_PHASE, admbowh.PRODUCT.STOCK_CODE, admbowh.PRODUCT.PRODUCT_NAME, admbowh.VW_FORMAT.LB_FORMAT, admbowh.TIME_DAYS.YEAR_NO, date_format(admbowh.TIME_DAYS.DAY_DATE, 'MM'), DIRECTION_REGION.EMPLOYEE_ID, admbowh.EMPLOYEE.EMPLOYEE_NAME, admbowh.EMPLOYEE.EMPLOYEE_ID, CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end, admbowh.VW_COULEUR.LB_COULEUR, admbowh.VW_ASPECT.LB_ASPECT\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "INDUS",
+      "dialect": "databricks",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT\n    dbo.SegmentRequirement.SegmentRequirementGlobalId AS RefTournee,\n    dbo.SegmentRequirement.ID AS Tournee,\n    SegmentRequirement_1.SegmentRequirementGlobalId AS RefComp,\n    SegmentRequirement_1.ID AS NumComp,\n    SegmentRequirement_2.ID AS Groupage,\n    md.Name AS MatiereID,\n    EquSrc.ID AS CuveOrigine,\n    mr.Quantity AS VolumeCuveOrigine,\n    UOMSrc.Name AS UOM_Volume,\n    mrpv1.ValueString AS CodeProduitOrigine,\n    mrpv2.ValueString AS FamilleProduitOrigine,\n    mrpv3.ValueString AS cdCepage,\n    mrpv4.ValueString AS cdFraction,\n    mrpv5.ValueString AS cdCru,\n    mrpv6.ValueString AS FamilleCru,\n    mrpv7.ValueString AS GrandeFamilleCru,\n    mrpv8.ValueString AS Marcs,\n    mrpv9.ValueString AS GUIDTiersOrigine,\n    mrpv10.ValueString AS CodeTiersOrigine,\n    mrpv11.ValueString AS OrigineRaisinVin,\n    mrpv12.ValueString AS CritereQualiFiliere,\n    mrpv13.ValueString AS CritereQualiSulfi,\n    mrpv14.ValueString AS CritereQualiDefaut,\n    dbo.Value.ValueString AS EchantillonID\nFROM dbo.Value\nRIGHT OUTER JOIN dbo.SegmentParameter\n    ON dbo.Value.ValueGlobalId = dbo.SegmentParameter.ValueGlobalId\nRIGHT OUTER JOIN dbo.OperationsSchedule AS osc\n    INNER JOIN dbo.OperationsRequest AS ore\n        ON ore.OperationsScheduleGlobalId = osc.OperationsScheduleGlobalId\n        AND osc.OperationsTypeGlobalId IN (\n            SELECT\n                OperationsTypeGlobalId\n            FROM dbo.OperationsType\n            WHERE (ID = 'DetailComp'))\n    INNER JOIN dbo.SegmentRequirement\n        ON dbo.SegmentRequirement.OperationsRequestGlobalId = ore.OperationsRequestGlobalId\n    INNER JOIN dbo.JobOrder\n        ON dbo.JobOrder.SegmentRequirementGlobalId = dbo.SegmentRequirement.SegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_1\n        ON dbo.SegmentRequirement.SegmentRequirementGlobalId = SegmentRequirement_1.ParentSegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_2\n        ON SegmentRequirement_1.SegmentRequirementGlobalId = SegmentRequirement_2.ParentSegmentRequirementGlobalId\n    ON dbo.SegmentParameter.SegmentRequirementGlobalId = SegmentRequirement_1.SegmentRequirementGlobalId\n    AND dbo.SegmentParameter.ID = 'EchantillonID'\nLEFT OUTER JOIN dbo.MaterialRequirement AS mr\n    ON mr.SegmentRequirementGlobalId = SegmentRequirement_2.SegmentRequirementGlobalId\nLEFT OUTER JOIN dbo.MaterialDefinition AS md\n    ON mr.MaterialDefinitionGlobalId = md.MaterialDefinitionGlobalId\nLEFT OUTER JOIN dbo.Equipment AS EquSrc\n    ON mr.StorageLocationGlobalId = EquSrc.EquipmentGlobalId\nLEFT OUTER JOIN dbo.UnitOfMeasure AS UOMSrc\n    ON mr.UnitOfMeasureGlobalId = UOMSrc.UnitOfMeasureGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp1\n    ON mr.MaterialRequirementGlobalId = mrp1.MaterialRequirementGlobalId\n    AND mrp1.ID = 'CodeProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv1\n    ON mrpv1.ValueGlobalId = mrp1.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp2\n    ON mr.MaterialRequirementGlobalId = mrp2.MaterialRequirementGlobalId\n    AND mrp2.ID = 'FamilleProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv2\n    ON mrpv2.ValueGlobalId = mrp2.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp3\n    ON mr.MaterialRequirementGlobalId = mrp3.MaterialRequirementGlobalId\n    AND mrp3.ID = 'cdCepage'\nLEFT OUTER JOIN dbo.Value AS mrpv3\n    ON mrpv3.ValueGlobalId = mrp3.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp4\n    ON mr.MaterialRequirementGlobalId = mrp4.MaterialRequirementGlobalId\n    AND mrp4.ID = 'cdFraction'\nLEFT OUTER JOIN dbo.Value AS mrpv4\n    ON mrpv4.ValueGlobalId = mrp4.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp5\n    ON mr.MaterialRequirementGlobalId = mrp5.MaterialRequirementGlobalId\n    AND mrp5.ID = 'cdCru'\nLEFT OUTER JOIN dbo.Value AS mrpv5\n    ON mrpv5.ValueGlobalId = mrp5.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp6\n    ON mr.MaterialRequirementGlobalId = mrp6.MaterialRequirementGlobalId\n    AND mrp6.ID = 'FamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv6\n    ON mrpv6.ValueGlobalId = mrp6.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp7\n    ON mr.MaterialRequirementGlobalId = mrp7.MaterialRequirementGlobalId\n    AND mrp7.ID = 'GrandeFamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv7\n    ON mrpv7.ValueGlobalId = mrp7.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp8\n    ON mr.MaterialRequirementGlobalId = mrp8.MaterialRequirementGlobalId\n    AND mrp8.ID = 'Marcs'\nLEFT OUTER JOIN dbo.Value AS mrpv8\n    ON mrpv8.ValueGlobalId = mrp8.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp9\n    ON mr.MaterialRequirementGlobalId = mrp9.MaterialRequirementGlobalId\n    AND mrp9.ID = 'GUIDTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv9\n    ON mrpv9.ValueGlobalId = mrp9.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp10\n    ON mr.MaterialRequirementGlobalId = mrp10.MaterialRequirementGlobalId\n    AND mrp10.ID = 'CodeTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv10\n    ON mrpv10.ValueGlobalId = mrp10.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp11\n    ON mr.MaterialRequirementGlobalId = mrp11.MaterialRequirementGlobalId\n    AND mrp11.ID = 'OrigineRaisinVin'\nLEFT OUTER JOIN dbo.Value AS mrpv11\n    ON mrpv11.ValueGlobalId = mrp11.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp12\n    ON mr.MaterialRequirementGlobalId = mrp12.MaterialRequirementGlobalId\n    AND mrp12.ID = 'CritereQualiFiliere'\nLEFT OUTER JOIN dbo.Value AS mrpv12\n    ON mrpv12.ValueGlobalId = mrp12.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp13\n    ON mr.MaterialRequirementGlobalId = mrp13.MaterialRequirementGlobalId\n    AND mrp13.ID = 'CritereQualiSulfi'\nLEFT OUTER JOIN dbo.Value AS mrpv13\n    ON mrpv13.ValueGlobalId = mrp13.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp14\n    ON mr.MaterialRequirementGlobalId = mrp14.MaterialRequirementGlobalId\n    AND mrp14.ID = 'CritereQualiDefaut'\nLEFT OUTER JOIN dbo.Value AS mrpv14\n    ON mrpv14.ValueGlobalId = mrp14.ValueGlobalId\n",
+      "collapsed": [
+        "0:mr"
+      ],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {},
+        "extended-lr": {
+          "0:osc": {
+            "dx": 412.0806106587951,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": 69.00878885977721,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": 64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": -108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": 20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": 9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": -15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": -24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": -14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": 401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        },
+        "extended-rl": {
+          "0:osc": {
+            "dx": -412.08061065879514,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": -69.00878885977716,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": -64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": 108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": -20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": -9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": 15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": 24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": 14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": -401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        },
+        "extended-tb": {}
+      }
+    }
+  ]
+}
+</script>
+<script type="application/json" id="demo-bigquery">
+{
+  "app": "tsql-join-visualizer",
+  "version": 1,
+  "savedAt": "2026-12-10T12:00:00.000Z",
+  "dialect": "bigquery",
+  "mode": "extended",
+  "orient": "rl",
+  "active": 0,
+  "tabs": [
+    {
+      "name": "CTE",
+      "dialect": "bigquery",
+      "mode": "extended",
+      "orient": "tb",
+      "query": "WITH OrderTotals AS (\n    SELECT o.orderid,\n           o.custid,\n           SUM(od.qty * od.unitprice * (1 - od.discount)) AS val\n    FROM sales.orders AS o\n    INNER JOIN sales.orderdetails AS od ON o.orderid = od.orderid\n    GROUP BY o.orderid, o.custid\n),\nGrandTotal AS (\n    SELECT SUM(val) AS grandtotalval\n    FROM OrderTotals\n),\nCustomerTotals AS (\n    SELECT custid,\n           SUM(val) AS custtotalval\n    FROM OrderTotals\n    GROUP BY custid\n)\nSELECT o.orderid,\n       o.custid,\n       CAST(o.val AS NUMERIC(12, 2)) AS val,\n       CAST(o.val / g.grandtotalval * 100.0 AS NUMERIC(5, 2)) AS pctall,\n       CAST(o.val / c.custtotalval * 100.0 AS NUMERIC(5, 2)) AS pctcust\nFROM OrderTotals AS o\nCROSS JOIN GrandTotal AS g\nINNER JOIN CustomerTotals AS c ON o.custid = c.custid;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "TPC-H Q8",
+      "dialect": "bigquery",
+      "mode": "extended",
+      "orient": "tb",
+      "query": "select\n    o_year,\n    sum(case when nation = 'BRAZIL' then volume else 0 end) / sum(volume) as mkt_share\nfrom (\n    select\n        extract(year from o.o_orderdate) as o_year,\n        l.l_extendedprice * (1 - l.l_discount) as volume,\n        n2.n_name as nation\n    from part p, supplier s, lineitem l, orders o, customer c, nation n1, nation n2, region r\n    where p.p_partkey = l.l_partkey\n        and s.s_suppkey = l.l_suppkey\n        and l.l_orderkey = o.o_orderkey\n        and o.o_custkey = c.c_custkey\n        and c.c_nationkey = n1.n_nationkey\n        and n1.n_regionkey = r.r_regionkey\n        and r.r_name = 'AMERICA'\n        and s.s_nationkey = n2.n_nationkey\n        and o.o_orderdate between date '1995-01-01' and date '1996-12-31'\n        and p.p_type = 'ECONOMY ANODIZED STEEL'\n) as all_nations\ngroup by o_year\norder by o_year;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "TPC-DS Q72",
+      "dialect": "bigquery",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "select i.i_item_desc,\n       w.w_warehouse_name,\n       d1.d_week_seq,\n       sum(case when p.p_promo_sk is null then 1 else 0 end) as no_promo,\n       sum(case when p.p_promo_sk is not null then 1 else 0 end) as promo,\n       count(*) as total_cnt\nfrom catalog_sales cs\njoin inventory inv on (cs.cs_item_sk = inv.inv_item_sk)\njoin warehouse w on (w.w_warehouse_sk = inv.inv_warehouse_sk)\njoin item i on (i.i_item_sk = cs.cs_item_sk)\njoin customer_demographics cd on (cs.cs_bill_cdemo_sk = cd.cd_demo_sk)\njoin household_demographics hd on (cs.cs_bill_hdemo_sk = hd.hd_demo_sk)\njoin date_dim d1 on (cs.cs_sold_date_sk = d1.d_date_sk)\njoin date_dim d2 on (inv.inv_date_sk = d2.d_date_sk)\njoin date_dim d3 on (cs.cs_ship_date_sk = d3.d_date_sk)\nleft outer join promotion p on (cs.cs_promo_sk = p.p_promo_sk)\nleft outer join catalog_returns cr on (cr.cr_item_sk = cs.cs_item_sk\n                                       and cr.cr_order_number = cs.cs_order_number)\nwhere d1.d_week_seq = d2.d_week_seq\n  and inv.inv_quantity_on_hand < cs.cs_quantity\n  and d3.d_date > date_add(d1.d_date, interval 5 day)\n  and hd.hd_buy_potential = '>10000'\n  and d1.d_year = 1999\n  and cd.cd_marital_status = 'D'\ngroup by i.i_item_desc, w.w_warehouse_name, d1.d_week_seq\norder by total_cnt desc nulls first, i.i_item_desc nulls first, w.w_warehouse_name nulls first, d1.d_week_seq nulls first\nlimit 100;\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "EF Core",
+      "dialect": "bigquery",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT t.`Id`, t.`CreatedAt`, t.`CustomerId`, t.`Status`, t.`TotalAmount`, t.`Id0`, t.`Email`, t.`FirstName`, t.`LastName`, t.`Id1`, t.`City`, t.`CountryCode`, t.`Line1`, t.`PostalCode`, t.`Id2`, t.`Name`, t5.`OrderId`, t5.`ChangedAt`, t5.`NewStatus`, (\n    SELECT COUNT(*)\n    FROM `Support`.`Tickets` AS t6\n    WHERE t.`Id` = t6.`OrderId` AND t6.`Status` <> 3) AS `OpenTickets`, EXISTS (\n        SELECT 1\n        FROM `Billing`.`Refunds` AS r\n        WHERE t.`Id` = r.`OrderId`) AS `HasRefund`, t0.`Id`, t0.`OrderId`, t0.`ProductId`, t0.`Quantity`, t0.`UnitPrice`, t0.`Id0`, t0.`CategoryId`, t0.`Name`, t0.`Sku`, t0.`Id1`, t0.`Name0`, t0.`ParentCategoryId`, t0.`Id00`, t0.`Name00`, t1.`Id`, t1.`CarrierId`, t1.`OrderId`, t1.`ShippedAt`, t1.`TrackingNumber`, t1.`Id0`, t1.`Name`, p1.`Id`, p1.`Amount`, p1.`OrderId`, p1.`PaidAt`, p1.`PaymentMethodId`\nFROM (\n    SELECT o.`Id`, o.`CreatedAt`, o.`CustomerId`, o.`Status`, o.`TotalAmount`, c.`Id` AS `Id0`, c.`Email`, c.`FirstName`, c.`LastName`, a.`Id` AS `Id1`, a.`City`, a.`CountryCode`, a.`Line1`, a.`PostalCode`, s.`Id` AS `Id2`, s.`Name`\n    FROM `Sales`.`Orders` AS o\n    INNER JOIN `Sales`.`Customers` AS c ON o.`CustomerId` = c.`Id`\n    LEFT JOIN `Sales`.`Addresses` AS a ON c.`BillingAddressId` = a.`Id`\n    LEFT JOIN `Sales`.`Stores` AS s ON o.`StoreId` = s.`Id`\n    WHERE o.`Status` IN UNNEST(@statuses) AND o.`CreatedAt` >= @from AND NOT (c.`IsDeleted`) AND EXISTS (\n        SELECT 1\n        FROM `Sales`.`OrderLines` AS o0\n        INNER JOIN `Catalog`.`Products` AS p ON o0.`ProductId` = p.`Id`\n        WHERE o.`Id` = o0.`OrderId` AND NOT (p.`IsDiscontinued`))\n    ORDER BY o.`CreatedAt` DESC\n    LIMIT @take OFFSET @skip\n) AS t\nLEFT JOIN (\n    SELECT t4.`OrderId`, t4.`ChangedAt`, t4.`NewStatus`\n    FROM (\n        SELECT o2.`OrderId`, o2.`ChangedAt`, o2.`NewStatus`, ROW_NUMBER() OVER(PARTITION BY o2.`OrderId` ORDER BY o2.`ChangedAt` DESC) AS `row`\n        FROM `Sales`.`OrderStatusHistory` AS o2\n    ) AS t4\n    WHERE t4.`row` <= 1\n) AS t5 ON t.`Id` = t5.`OrderId`\nLEFT JOIN (\n    SELECT o1.`Id`, o1.`OrderId`, o1.`ProductId`, o1.`Quantity`, o1.`UnitPrice`, p0.`Id` AS `Id0`, p0.`CategoryId`, p0.`Name`, p0.`Sku`, c0.`Id` AS `Id1`, c0.`Name` AS `Name0`, c0.`ParentCategoryId`, c1.`Id` AS `Id00`, c1.`Name` AS `Name00`\n    FROM `Sales`.`OrderLines` AS o1\n    INNER JOIN `Catalog`.`Products` AS p0 ON o1.`ProductId` = p0.`Id`\n    INNER JOIN `Catalog`.`Categories` AS c0 ON p0.`CategoryId` = c0.`Id`\n    LEFT JOIN `Catalog`.`Categories` AS c1 ON c0.`ParentCategoryId` = c1.`Id`\n) AS t0 ON t.`Id` = t0.`OrderId`\nLEFT JOIN (\n    SELECT s1.`Id`, s1.`CarrierId`, s1.`OrderId`, s1.`ShippedAt`, s1.`TrackingNumber`, c2.`Id` AS `Id0`, c2.`Name`\n    FROM `Logistics`.`Shipments` AS s1\n    INNER JOIN `Logistics`.`Carriers` AS c2 ON s1.`CarrierId` = c2.`Id`\n) AS t1 ON t.`Id` = t1.`OrderId`\nLEFT JOIN `Billing`.`Payments` AS p1 ON t.`Id` = p1.`OrderId`\nORDER BY t.`CreatedAt` DESC, t.`Id`, t.`Id0`, t.`Id1`, t.`Id2`, t5.`OrderId`, t0.`Id`, t0.`Id0`, t0.`Id1`, t0.`Id00`, t1.`Id`, t1.`Id0`\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "DSS",
+      "dialect": "bigquery",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT\n    admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME,\n    admbowh.VW_PAYS.LB_PAYS,\n    admbowh.VW_DIVISION.LB_DIVISION,\n    admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION,\n    admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE,\n    admbowh.VW_MARQUE.LB_MARQUE,\n    admbowh.VW_SEGMENT.LB_SEGMENT,\n    admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL,\n    admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE,\n    admbowh.VW_FAMILLE.LB_FAMILLE,\n    admbowh.VW_FAMILLE.CD_FAMILLE,\n    admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE,\n    admbowh.VW_GAMME.CD_GAMME,\n    admbowh.VW_GAMME.LB_GAMME,\n    admbowh.VW_PHASE.LB_PHASE,\n    admbowh.PRODUCT.STOCK_CODE,\n    admbowh.PRODUCT.PRODUCT_NAME,\n    admbowh.VW_FORMAT.LB_FORMAT,\n    admbowh.TIME_DAYS.YEAR_NO,\n    FORMAT_DATE('%m', admbowh.TIME_DAYS.DAY_DATE),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM0_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM1_CNS),\n    sum(admbowh.V33_AGR_CA_1050.CA_MM2_CNS),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.VLF_MM2),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM0),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM1),\n    sum(admbowh.V33_AGR_CA_1050.QTF_MM2),\n    DIRECTION_REGION.EMPLOYEE_ID,\n    admbowh.EMPLOYEE.EMPLOYEE_NAME,\n    admbowh.EMPLOYEE.EMPLOYEE_ID,\n    CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end,\n    admbowh.VW_COULEUR.LB_COULEUR,\n    admbowh.VW_ASPECT.LB_ASPECT\nFROM admbowh.EMPLOYEE\nRIGHT JOIN admbowh.V33_AGR_CA_1050\n    ON (admbowh.EMPLOYEE.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_CHEF_SECTEUR AND admbowh.V33_AGR_CA_1050.TYPE_CA = 'C')\nINNER JOIN admbowh.VW_PAYS\n    ON (admbowh.V33_AGR_CA_1050.ID_PAYS = admbowh.VW_PAYS.ID_PAYS)\nINNER JOIN admbowh.TIME_DAYS\n    ON (admbowh.V33_AGR_CA_1050.DT_PERIODE = admbowh.TIME_DAYS.DAY_DATE)\nINNER JOIN admbowh.VW_SUPER_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.VW_SUPER_FAMILLE.ID_SUPER_FAMILLE)\nINNER JOIN admbowh.VW_SUPER_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_MARQUE = admbowh.VW_SUPER_MARQUE.ID_SUPER_MARQUE)\nINNER JOIN admbowh.VW_SEGMENT\n    ON (admbowh.V33_AGR_CA_1050.ID_SEGMENT = admbowh.VW_SEGMENT.ID_SEGMENT)\nINNER JOIN admbowh.VW_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_FAMILLE = admbowh.VW_FAMILLE.ID_FAMILLE)\nINNER JOIN admbowh.LEGAL_ENTITY\n    ON (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_KEY = admbowh.V33_AGR_CA_1050.ID_SOCIETE)\nINNER JOIN admbowh.VW_SOUS_FAMILLE\n    ON (admbowh.V33_AGR_CA_1050.ID_SOUS_FAMILLE = admbowh.VW_SOUS_FAMILLE.ID_SOUS_FAMILLE)\nINNER JOIN admbowh.VW_FORMAT\n    ON (admbowh.V33_AGR_CA_1050.ID_FORMAT = admbowh.VW_FORMAT.ID_FORMAT)\nINNER JOIN admbowh.PRODUCT\n    ON (admbowh.V33_AGR_CA_1050.ID_ARTICLE = admbowh.PRODUCT.PRODUCT_KEY)\nINNER JOIN admbowh.VW_COULEUR\n    ON (admbowh.PRODUCT.V33_ID_COULEUR = admbowh.VW_COULEUR.ID_COULEUR)\nINNER JOIN admbowh.VW_ASPECT\n    ON (admbowh.PRODUCT.V33_ID_ASPECT = admbowh.VW_ASPECT.ID_ASPECT)\nINNER JOIN admbowh.VW_PHASE\n    ON (admbowh.PRODUCT.V33_ID_PHASE = admbowh.VW_PHASE.ID_PHASE)\nINNER JOIN admbowh.VW_SOUS_DIVISION\n    ON (admbowh.VW_SOUS_DIVISION.ID_SOUS_DIVISION = admbowh.V33_AGR_CA_1050.ID_SOUS_DIVISION)\nINNER JOIN admbowh.VW_DIVISION\n    ON (admbowh.VW_DIVISION.ID_DIVISION = admbowh.V33_AGR_CA_1050.ID_DIVISION)\nINNER JOIN admbowh.EMPLOYEE DIRECTION_REGION\n    ON (DIRECTION_REGION.EMPLOYEE_ROLE = 'DR' AND DIRECTION_REGION.EMPLOYEE_KEY = admbowh.V33_AGR_CA_1050.ID_DIR_REGION_CS)\nINNER JOIN admbowh.VW_MARQUE\n    ON (admbowh.V33_AGR_CA_1050.ID_MARQUE = admbowh.VW_MARQUE.ID_MARQUE)\nINNER JOIN admbowh.VW_NATION_EXPORT\n    ON (admbowh.VW_NATION_EXPORT.ID_NATION_EXPORT = admbowh.V33_AGR_CA_1050.ID_NATION_EXPORT)\nINNER JOIN admbowh.VW_GAMME\n    ON (admbowh.V33_AGR_CA_1050.ID_GAMME = admbowh.VW_GAMME.ID_GAMME)\nINNER JOIN admbowh.CORRES_SFAM_SEGCIAL\n    ON (admbowh.V33_AGR_CA_1050.ID_SUPER_FAMILLE = admbowh.CORRES_SFAM_SEGCIAL.ID_SUPER_FAMILLE)\nWHERE (admbowh.LEGAL_ENTITY.LEGAL_ENTITY_CODE IN (1) AND admbowh.VW_DIVISION.CD_DIVISION IN ('01   ') AND admbowh.TIME_DAYS.YEAR_NO = '2013' AND FORMAT_DATE('%m', admbowh.TIME_DAYS.DAY_DATE) BETWEEN '01' AND '12' AND admbowh.VW_SUPER_MARQUE.CD_SUPER_MARQUE IN ('L'))\nGROUP BY admbowh.LEGAL_ENTITY.LEGAL_ENTITY_NAME, admbowh.VW_PAYS.LB_PAYS, admbowh.VW_DIVISION.LB_DIVISION, admbowh.VW_SOUS_DIVISION.LB_SOUS_DIVISION, admbowh.VW_SUPER_MARQUE.LB_SUPER_MARQUE, admbowh.VW_MARQUE.LB_MARQUE, admbowh.VW_SEGMENT.LB_SEGMENT, admbowh.CORRES_SFAM_SEGCIAL.LB_SEGMENT_CIAL, admbowh.VW_SUPER_FAMILLE.LB_SUPER_FAMILLE, admbowh.VW_FAMILLE.LB_FAMILLE, admbowh.VW_FAMILLE.CD_FAMILLE, admbowh.VW_SOUS_FAMILLE.LB_SOUS_FAMILLE, admbowh.VW_GAMME.CD_GAMME, admbowh.VW_GAMME.LB_GAMME, admbowh.VW_PHASE.LB_PHASE, admbowh.PRODUCT.STOCK_CODE, admbowh.PRODUCT.PRODUCT_NAME, admbowh.VW_FORMAT.LB_FORMAT, admbowh.TIME_DAYS.YEAR_NO, FORMAT_DATE('%m', admbowh.TIME_DAYS.DAY_DATE), DIRECTION_REGION.EMPLOYEE_ID, admbowh.EMPLOYEE.EMPLOYEE_NAME, admbowh.EMPLOYEE.EMPLOYEE_ID, CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('GF', 'GP', 'MC', 'MQ', 'NC', 'PF', 'RE', 'YT', 'WF') then 'DOM-TOM' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('CY', 'GR') Then 'GRECE-CHYPRE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DK', 'FI', 'NO', 'SE') Then 'SCANDINAVIE' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('BG', 'RO') Then 'PECO' Else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('DE', 'RU', 'UA') Then admbowh.VW_PAYS.LB_PAYS else CASE WHEN admbowh.VW_PAYS.CD_PAYS IN ('FR', 'BE', 'ES', 'IT', 'CH', 'PL', 'GB') Then CASE WHEN admbowh.VW_NATION_EXPORT.CD_NATION_EXPORT = 'E' Then 'AUTRES' else admbowh.VW_PAYS.LB_PAYS End Else 'AUTRES' end end end end end end, admbowh.VW_COULEUR.LB_COULEUR, admbowh.VW_ASPECT.LB_ASPECT\n",
+      "collapsed": [],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {}
+      }
+    },
+    {
+      "name": "INDUS",
+      "dialect": "bigquery",
+      "mode": "extended",
+      "orient": "rl",
+      "query": "SELECT\n    dbo.SegmentRequirement.SegmentRequirementGlobalId AS RefTournee,\n    dbo.SegmentRequirement.ID AS Tournee,\n    SegmentRequirement_1.SegmentRequirementGlobalId AS RefComp,\n    SegmentRequirement_1.ID AS NumComp,\n    SegmentRequirement_2.ID AS Groupage,\n    md.Name AS MatiereID,\n    EquSrc.ID AS CuveOrigine,\n    mr.Quantity AS VolumeCuveOrigine,\n    UOMSrc.Name AS UOM_Volume,\n    mrpv1.ValueString AS CodeProduitOrigine,\n    mrpv2.ValueString AS FamilleProduitOrigine,\n    mrpv3.ValueString AS cdCepage,\n    mrpv4.ValueString AS cdFraction,\n    mrpv5.ValueString AS cdCru,\n    mrpv6.ValueString AS FamilleCru,\n    mrpv7.ValueString AS GrandeFamilleCru,\n    mrpv8.ValueString AS Marcs,\n    mrpv9.ValueString AS GUIDTiersOrigine,\n    mrpv10.ValueString AS CodeTiersOrigine,\n    mrpv11.ValueString AS OrigineRaisinVin,\n    mrpv12.ValueString AS CritereQualiFiliere,\n    mrpv13.ValueString AS CritereQualiSulfi,\n    mrpv14.ValueString AS CritereQualiDefaut,\n    dbo.Value.ValueString AS EchantillonID\nFROM dbo.Value\nRIGHT OUTER JOIN dbo.SegmentParameter\n    ON dbo.Value.ValueGlobalId = dbo.SegmentParameter.ValueGlobalId\nRIGHT OUTER JOIN dbo.OperationsSchedule AS osc\n    INNER JOIN dbo.OperationsRequest AS ore\n        ON ore.OperationsScheduleGlobalId = osc.OperationsScheduleGlobalId\n        AND osc.OperationsTypeGlobalId IN (\n            SELECT\n                OperationsTypeGlobalId\n            FROM dbo.OperationsType\n            WHERE (ID = 'DetailComp'))\n    INNER JOIN dbo.SegmentRequirement\n        ON dbo.SegmentRequirement.OperationsRequestGlobalId = ore.OperationsRequestGlobalId\n    INNER JOIN dbo.JobOrder\n        ON dbo.JobOrder.SegmentRequirementGlobalId = dbo.SegmentRequirement.SegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_1\n        ON dbo.SegmentRequirement.SegmentRequirementGlobalId = SegmentRequirement_1.ParentSegmentRequirementGlobalId\n    INNER JOIN dbo.SegmentRequirement AS SegmentRequirement_2\n        ON SegmentRequirement_1.SegmentRequirementGlobalId = SegmentRequirement_2.ParentSegmentRequirementGlobalId\n    ON dbo.SegmentParameter.SegmentRequirementGlobalId = SegmentRequirement_1.SegmentRequirementGlobalId\n    AND dbo.SegmentParameter.ID = 'EchantillonID'\nLEFT OUTER JOIN dbo.MaterialRequirement AS mr\n    ON mr.SegmentRequirementGlobalId = SegmentRequirement_2.SegmentRequirementGlobalId\nLEFT OUTER JOIN dbo.MaterialDefinition AS md\n    ON mr.MaterialDefinitionGlobalId = md.MaterialDefinitionGlobalId\nLEFT OUTER JOIN dbo.Equipment AS EquSrc\n    ON mr.StorageLocationGlobalId = EquSrc.EquipmentGlobalId\nLEFT OUTER JOIN dbo.UnitOfMeasure AS UOMSrc\n    ON mr.UnitOfMeasureGlobalId = UOMSrc.UnitOfMeasureGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp1\n    ON mr.MaterialRequirementGlobalId = mrp1.MaterialRequirementGlobalId\n    AND mrp1.ID = 'CodeProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv1\n    ON mrpv1.ValueGlobalId = mrp1.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp2\n    ON mr.MaterialRequirementGlobalId = mrp2.MaterialRequirementGlobalId\n    AND mrp2.ID = 'FamilleProduitOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv2\n    ON mrpv2.ValueGlobalId = mrp2.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp3\n    ON mr.MaterialRequirementGlobalId = mrp3.MaterialRequirementGlobalId\n    AND mrp3.ID = 'cdCepage'\nLEFT OUTER JOIN dbo.Value AS mrpv3\n    ON mrpv3.ValueGlobalId = mrp3.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp4\n    ON mr.MaterialRequirementGlobalId = mrp4.MaterialRequirementGlobalId\n    AND mrp4.ID = 'cdFraction'\nLEFT OUTER JOIN dbo.Value AS mrpv4\n    ON mrpv4.ValueGlobalId = mrp4.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp5\n    ON mr.MaterialRequirementGlobalId = mrp5.MaterialRequirementGlobalId\n    AND mrp5.ID = 'cdCru'\nLEFT OUTER JOIN dbo.Value AS mrpv5\n    ON mrpv5.ValueGlobalId = mrp5.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp6\n    ON mr.MaterialRequirementGlobalId = mrp6.MaterialRequirementGlobalId\n    AND mrp6.ID = 'FamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv6\n    ON mrpv6.ValueGlobalId = mrp6.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp7\n    ON mr.MaterialRequirementGlobalId = mrp7.MaterialRequirementGlobalId\n    AND mrp7.ID = 'GrandeFamilleCru'\nLEFT OUTER JOIN dbo.Value AS mrpv7\n    ON mrpv7.ValueGlobalId = mrp7.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp8\n    ON mr.MaterialRequirementGlobalId = mrp8.MaterialRequirementGlobalId\n    AND mrp8.ID = 'Marcs'\nLEFT OUTER JOIN dbo.Value AS mrpv8\n    ON mrpv8.ValueGlobalId = mrp8.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp9\n    ON mr.MaterialRequirementGlobalId = mrp9.MaterialRequirementGlobalId\n    AND mrp9.ID = 'GUIDTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv9\n    ON mrpv9.ValueGlobalId = mrp9.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp10\n    ON mr.MaterialRequirementGlobalId = mrp10.MaterialRequirementGlobalId\n    AND mrp10.ID = 'CodeTiersOrigine'\nLEFT OUTER JOIN dbo.Value AS mrpv10\n    ON mrpv10.ValueGlobalId = mrp10.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp11\n    ON mr.MaterialRequirementGlobalId = mrp11.MaterialRequirementGlobalId\n    AND mrp11.ID = 'OrigineRaisinVin'\nLEFT OUTER JOIN dbo.Value AS mrpv11\n    ON mrpv11.ValueGlobalId = mrp11.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp12\n    ON mr.MaterialRequirementGlobalId = mrp12.MaterialRequirementGlobalId\n    AND mrp12.ID = 'CritereQualiFiliere'\nLEFT OUTER JOIN dbo.Value AS mrpv12\n    ON mrpv12.ValueGlobalId = mrp12.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp13\n    ON mr.MaterialRequirementGlobalId = mrp13.MaterialRequirementGlobalId\n    AND mrp13.ID = 'CritereQualiSulfi'\nLEFT OUTER JOIN dbo.Value AS mrpv13\n    ON mrpv13.ValueGlobalId = mrp13.ValueGlobalId\nLEFT OUTER JOIN dbo.MaterialRequirementProperty AS mrp14\n    ON mr.MaterialRequirementGlobalId = mrp14.MaterialRequirementGlobalId\n    AND mrp14.ID = 'CritereQualiDefaut'\nLEFT OUTER JOIN dbo.Value AS mrpv14\n    ON mrpv14.ValueGlobalId = mrp14.ValueGlobalId\n",
+      "collapsed": [
+        "0:mr"
+      ],
+      "expandedGroups": [],
+      "positions": {
+        "condensed": {},
+        "extended-lr": {
+          "0:osc": {
+            "dx": 412.0806106587951,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": 69.00878885977721,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": 64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": -108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": 20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": 9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": -15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": -24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": -14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": 401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        },
+        "extended-rl": {
+          "0:osc": {
+            "dx": -412.08061065879514,
+            "dy": 22.51857878382421
+          },
+          "0:ore": {
+            "dx": -69.00878885977716,
+            "dy": -145.41853780734698
+          },
+          "0:segmentrequirement": {
+            "dx": -64.95507538272727,
+            "dy": -149.18616474822488
+          },
+          "0:joborder": {
+            "dx": 108.02843535009492,
+            "dy": 104.28535453827499
+          },
+          "0:segmentrequirement_1": {
+            "dx": -20.59822194169203,
+            "dy": -83.53012864549908
+          },
+          "0:segmentparameter": {
+            "dx": -9.98138540941909,
+            "dy": 183.41596093970938
+          },
+          "0:value": {
+            "dx": 15.072617071044533,
+            "dy": 218.5731225606733
+          },
+          "0:segmentrequirement_2": {
+            "dx": 24.991501719173584,
+            "dy": -260.4951716531972
+          },
+          "0:mr": {
+            "dx": 14.00685955607878,
+            "dy": -355.33378048176553
+          },
+          "1:operationstype": {
+            "dx": -401.9027911243807,
+            "dy": 133.30593730390325
+          }
+        },
+        "extended-tb": {}
+      }
+    }
+  ]
+}
+</script>
 <script>
 {
 /* ======================= Tokenizer & parser (pure, no DOM) ======================= */
@@ -1168,10 +1684,11 @@ const STD_CLAUSE='HAVING WINDOW UNION EXCEPT INTERSECT FOR SELECT INSERT UPDATE 
 const STD_SEL='FROM INTO WHERE HAVING WINDOW UNION EXCEPT INTERSECT LIMIT OFFSET FETCH';
 const STD_FMT='SELECT FROM WHERE HAVING WINDOW UNION EXCEPT INTERSECT WITH LIMIT';
 const STD_OPS=['<=','>=','<>','!=','||','::','=>'];
-/* what the four dialects after T-SQL share: USING, NATURAL, LATERAL, WITH RECURSIVE, column lists after an alias, casts with :: */
+/* what the dialects after T-SQL share (each profile can turn a part off): USING, NATURAL, LATERAL, WITH RECURSIVE, column lists after an alias, casts with :: */
 const STD={kw:STD_KW,expr:STD_EXPR,res:STD_RES,clause:STD_CLAUSE,sel:STD_SEL,fmt:STD_FMT,dq:'id',using:1,natural:1,lateral:1,recursive:1,colAlias:1,cast:1,fetch:1};
 function dialect(o){
- const D=Object.assign({strPre:[],escPre:[],ops:[]},o);
+ const D=Object.assign({strPre:[],escPre:[],raw:[],ops:[]},o);
+ D.strPre=[...D.strPre].sort((a,b)=>b.length-a.length);
  for(const k of['kw','res','clause','sel','fmt','selMods'])D[k]=WSET(o[k]||'');
  D.exprkw=new Set([...D.kw,...WSET(o.expr||'')]);
  D.ops=[...new Set(D.ops)].sort((a,b)=>b.length-a.length);
@@ -1204,9 +1721,23 @@ const DIALECTS=[
   res:STD_RES+' SEMI ANTI ASOF POSITIONAL QUALIFY PIVOT UNPIVOT TABLESAMPLE ILIKE GLOB SIMILAR',clause:STD_CLAUSE+' QUALIFY',sel:STD_SEL+' QUALIFY',fmt:STD_FMT+' QUALIFY',
   ops:[...STD_OPS,':=','->>','->','//','**','^@','<@','@>','&&','<<','>>','~~*','!~~*','~~','!~~'],strPre:['E'],escPre:['E'],
   dollarStr:1,dollarPar:1,distinctOn:1,limit:1,window:1,qualify:1,semi:1,asof:1,positional:1,fromFirst:1,fileTables:1,usingSample:1,byName:1}),
- {id:'snowflake',name:'Snowflake',eng:'Snowflake'},
- {id:'databricks',name:'Databricks SQL',eng:'Databricks · Spark SQL'},
- {id:'bigquery',name:'BigQuery',eng:'Google BigQuery'},
+ dialect({...STD,id:'snowflake',name:'Snowflake',eng:'Snowflake',ready:true,
+  kw:STD_KW+' TOP QUALIFY ILIKE RLIKE REGEXP MINUS SAMPLE TABLESAMPLE BERNOULLI SEED PIVOT UNPIVOT MATCH_RECOGNIZE MATCH_CONDITION ASOF CONNECT PRIOR START NOCYCLE EXCLUDE RENAME',
+  res:STD_RES+' QUALIFY MINUS SAMPLE TABLESAMPLE PIVOT UNPIVOT MATCH_RECOGNIZE MATCH_CONDITION ASOF CONNECT START ILIKE RLIKE REGEXP',
+  clause:STD_CLAUSE+' QUALIFY MINUS',sel:STD_SEL+' QUALIFY MINUS',fmt:STD_FMT+' QUALIFY MINUS',ops:[...STD_OPS,'->'],
+  wCont:'$',bsEsc:1,dollarStr:1,dollarPar:1,slashCom:1,colonPath:1,stages:1,top:1,limit:1,qualify:1,minus:1,connectBy:1,sample:1,
+  timeTravel:'sf',tableFn:1,matchRec:1,asof:1,asofOuter:1,matchCond:1}),
+ dialect({...STD,id:'databricks',name:'Databricks SQL',eng:'Databricks · Spark SQL',ready:true,
+  kw:STD_KW+' SEMI ANTI QUALIFY ILIKE RLIKE REGEXP DIV PIVOT UNPIVOT TABLESAMPLE MINUS CLUSTER DISTRIBUTE SORT VERSION',
+  res:STD_RES+' SEMI ANTI QUALIFY PIVOT UNPIVOT TABLESAMPLE MINUS ILIKE RLIKE REGEXP DIV CLUSTER DISTRIBUTE SORT',
+  clause:STD_CLAUSE+' QUALIFY MINUS',sel:STD_SEL+' QUALIFY MINUS',fmt:STD_FMT+' QUALIFY MINUS',ops:[...STD_OPS,'->','<=>','==','&&','<<','>>'],
+  strPre:['R','X'],raw:['R'],dq:'str',bt:1,bsEsc:1,colonPath:1,braceVar:1,semi:1,qualify:1,limit:1,window:1,minus:1,fetch:0,
+  lateralView:1,sparkBy:1,timeTravel:'delta',atVersion:1,starExcept:1,structs:1}),
+ dialect({...STD,id:'bigquery',name:'BigQuery',eng:'Google BigQuery',ready:true,
+  kw:STD_KW+' QUALIFY PIVOT UNPIVOT TABLESAMPLE SYSTEM_TIME OF',res:STD_RES+' QUALIFY PIVOT UNPIVOT TABLESAMPLE',
+  clause:STD_CLAUSE+' QUALIFY',sel:STD_SEL+' QUALIFY',fmt:STD_FMT+' QUALIFY',ops:[...STD_OPS,'<<','>>'],
+  strPre:['R','B','RB','BR'],raw:['R','RB','BR'],dq:'str',bt:1,btPath:1,bsEsc:1,triple:1,hashCom:1,wStart:'@',wCont:'@',
+  qualify:1,limit:1,window:1,fetch:0,natural:0,cast:0,colAlias:0,pathUnnest:1,withOffset:1,starExcept:1,selectAs:1,structs:1,wildTable:1,timeTravel:'bq'}),
  {id:'db2',name:'IBM Db2',eng:'Db2 LUW · Db2 for z/OS'},
  {id:'hana',name:'SAP HANA',eng:'SAP HANA'},
  {id:'teradata',name:'Teradata',eng:'Teradata Vantage'},
@@ -1227,37 +1758,43 @@ function joinSeq(u,D){
  if(a==='STRAIGHT_JOIN')return D.straight?{n:1,type:'INNER'}:null;
  if(a==='POSITIONAL')return D.positional&&u[1]==='JOIN'?{n:2,type:'POSITIONAL',bare:true}:null;
  let j=0;const nat=a==='NATURAL'&&!!D.natural,asof=a==='ASOF'&&!!D.asof;if(nat||asof)j=1;
- const v=u[j];
- if(v==='JOIN'&&j)return{n:2,type:asof?'ASOF':'INNER',natural:nat,bare:nat};
+ const v=u[j],asofT=D.asofOuter?'LEFT ASOF':'ASOF';
+ if(v==='JOIN'&&j)return{n:2,type:asof?asofT:'INNER',natural:nat,bare:nat};
  if((v==='SEMI'||v==='ANTI')&&D.semi&&!j&&u[1]==='JOIN')return{n:2,type:v};
  if(v==='INNER'||v==='LEFT'||v==='RIGHT'||v==='FULL'){
   let m=j+1;
   if(v==='LEFT'&&D.semi&&!j&&(u[m]==='SEMI'||u[m]==='ANTI')&&u[m+1]==='JOIN')return{n:m+2,type:u[m]};
   if(v!=='INNER'&&u[m]==='OUTER')m++;
   if(D.joinHints&&(u[m]==='LOOP'||u[m]==='HASH'||u[m]==='MERGE'||u[m]==='REMOTE'))m++;
-  if(u[m]==='JOIN'){if(asof&&v!=='INNER'&&v!=='LEFT')return null;return{n:m+1,type:asof?(v==='LEFT'?'LEFT ASOF':'ASOF'):v,natural:nat,bare:nat}}}
+  if(u[m]==='JOIN'){if(asof&&v!=='INNER'&&v!=='LEFT')return null;return{n:m+1,type:asof?(v==='LEFT'?'LEFT ASOF':asofT):v,natural:nat,bare:nat}}}
  return null}
 
 function tokenize(s,D=DIALECTS[0]){
  const T=[],n=s.length;let i=0,m;
  /* end of a string or quoted name opened at i; the closing quote doubled is an escaped quote, so is any character after \ when bs */
  const quoted=(i,q,bs)=>{i++;while(i<n){const ch=s[i];if(bs&&ch==='\\'){i+=2;continue}if(ch===q){if(s[i+1]===q){i+=2;continue}return i+1}i++}return n};
- const prefix=i=>{for(const p of D.strPre)if(s[i+p.length]==="'"&&s.substr(i,p.length).toUpperCase()===p)return p;return null};
+ /* a string opened at i with quote q; BigQuery also has '''…''' and """…""" */
+ const lit=(i,q,bs)=>{if(D.triple&&s.startsWith(q+q+q,i)){let j=i+3;while(j<n){if(bs&&s[j]==='\\'){j+=2;continue}if(s.startsWith(q+q+q,j))return j+3;j++}return n}return quoted(i,q,bs)};
+ const prefix=i=>{for(const p of D.strPre){const q=s[i+p.length];if((q==="'"||(q==='"'&&D.dq==='str'))&&s.substr(i,p.length).toUpperCase()===p)return p}return null};
  while(i<n){
   const c=s[i];
   if(c===' '||c==='\t'||c==='\n'||c==='\r'||c==='\f'||c==='\v'||c===' '){i++;continue}
   const st=i;let t,p;
   if(c==='-'&&s[i+1]==='-'&&(!D.dashSpace||i+2>=n||/\s/.test(s[i+2]))){while(i<n&&s[i]!=='\n')i++;t='com'}
   else if(c==='#'&&D.hashCom){while(i<n&&s[i]!=='\n')i++;t='com'}
+  else if(c==='/'&&s[i+1]==='/'&&D.slashCom){while(i<n&&s[i]!=='\n')i++;t='com'}
   else if(c==='/'&&s[i+1]==='*'){const e=s.indexOf('*/',i+2);i=e<0?n:e+2;t='com'}
-  else if(c==="'"){i=quoted(i,"'",D.bsEsc);t='str'}
+  else if(c==="'"){i=lit(i,"'",D.bsEsc);t='str'}
   else if(D.qQuote&&(m=/^n?q'(.)/i.exec(s.substr(i,4)))){const cl={'[':']','{':'}','(':')','<':'>'}[m[1]]||m[1],e=s.indexOf(cl+"'",i+m[0].length);i=e<0?n:e+2;t='str'}
-  else if((p=prefix(i))){i=quoted(i+p.length,"'",D.bsEsc||D.escPre.includes(p));t='str'}
+  else if((p=prefix(i))){i=lit(i+p.length,s[i+p.length],(D.bsEsc||D.escPre.includes(p))&&!D.raw.includes(p));t='str'}
   else if(c==='['&&D.brackets){i++;while(i<n){if(s[i]===']'){if(s[i+1]===']'){i+=2;continue}i++;break}i++}t='id'}
-  else if(c==='"'){i=quoted(i,'"',D.dq==='str'&&D.bsEsc);t=D.dq==='str'?'str':'id'}
+  else if(c==='"'){i=D.dq==='str'?lit(i,'"',D.bsEsc):quoted(i,'"',false);t=D.dq==='str'?'str':'id'}
   else if(c==='`'&&D.bt){i=quoted(i,'`',false);t='id'}
   else if(c==='$'&&D.dollarStr&&(m=/^\$(?:[A-Za-z_\u0080-￿][\w\u0080-￿]*)?\$/.exec(s.substr(i,80)))){const e=s.indexOf(m[0],i+m[0].length);i=e<0?n:e+m[0].length;t='str'}
+  else if(c==='$'&&D.braceVar&&s[i+1]==='{'){const e=s.indexOf('}',i+2);i=e<0?n:e+1;t='par'}
   else if(c==='$'&&D.dollarPar&&/[\p{L}\p{N}_]/u.test(s[i+1]||'')){i++;while(i<n&&/[\p{L}\p{N}_]/u.test(s[i]))i++;t='par'}
+  /* Snowflake stage: @stage, @~, @%table, with a path (@db.sch.stage/2024/01/) */
+  else if(c==='@'&&D.stages&&(m=/^@[~%]?[\p{L}\p{N}_$.\/\-]*/u.exec(s.substr(i,400)))){i+=m[0].length;t='word'}
   else if(c===':'&&D.colonPar&&s[i-1]!==':'&&/[\p{L}\p{N}_]/u.test(s[i+1]||'')){i++;while(i<n&&/[\p{L}\p{N}_$#]/u.test(s[i]))i++;t='par'}
   else if(/[0-9]/.test(c)||(c==='.'&&/[0-9]/.test(s[i+1]||''))){i++;while(i<n&&/[0-9.eE]/.test(s[i]))i++;t='num'}
   else if(D.wStart.test(c)){i++;while(i<n&&D.wCont.test(s[i]))i++;t='word'}
@@ -1281,9 +1818,13 @@ function parseSQL(src,D=DIALECTS[0]){
  function skipParens(){if(!atOp('('))err('Expected "("');let d=0;do{const t=P[k];if(!t)err('Unclosed parenthesis',P[P.length-1]);if(isOp(t,'('))d++;else if(isOp(t,')'))d--;k++}while(d>0)}
  function joinAt(i){const t=P[i];if(!t||t.t!=='word'||!JOIN_START.has(t.u))return null;const u=[];for(let x=0;x<5;x++){const w=P[i+x];u.push(w&&w.t==='word'?w.u:null)}return joinSeq(u,D)}
  const connectAt=i=>!!D.connectBy&&((isW(P[i],'START')&&isW(P[i+1],'WITH'))||(isW(P[i],'CONNECT')&&isW(P[i+1],'BY')));
- const stopSel=i=>{const t=P[i];return isOp(t,',')||isOp(t,';')||inSet(t,D.sel)||(isW(t,'GROUP','ORDER')&&isW(P[i+1],'BY'))};
- const stopClause=i=>{const t=P[i];return isOp(t,';')||(isW(t,'GROUP','ORDER')&&isW(P[i+1],'BY')&&!isW(P[i-1],'WITHIN'))||inSet(t,D.clause)||connectAt(i)};
- const stopCond=i=>stopClause(i)||!!joinAt(i)||isW(P[i],'ON','WHERE','PIVOT','UNPIVOT')||(!!D.using&&isW(P[i],'USING'))||isOp(P[i],',');
+ /* Databricks, BigQuery: SELECT * EXCEPT (a, b) is not a set operation */
+ const starMod=i=>!!D.starExcept&&isW(P[i],'EXCEPT')&&isOp(P[i-1],'*')&&isOp(P[i+1],'(');
+ /* Databricks: CLUSTER / DISTRIBUTE / SORT BY end a clause like ORDER BY */
+ const sparkBy=i=>!!D.sparkBy&&isW(P[i],'CLUSTER','DISTRIBUTE','SORT')&&isW(P[i+1],'BY');
+ const stopSel=i=>{const t=P[i];return isOp(t,',')||isOp(t,';')||(inSet(t,D.sel)&&!starMod(i))||(isW(t,'GROUP','ORDER')&&isW(P[i+1],'BY'))||sparkBy(i)};
+ const stopClause=i=>{const t=P[i];return isOp(t,';')||(isW(t,'GROUP','ORDER')&&isW(P[i+1],'BY')&&!isW(P[i-1],'WITHIN'))||(inSet(t,D.clause)&&!starMod(i))||connectAt(i)||sparkBy(i)};
+ const stopCond=i=>stopClause(i)||!!joinAt(i)||isW(P[i],'ON','WHERE','PIVOT','UNPIVOT')||(!!D.using&&isW(P[i],'USING'))||isOp(P[i],',')||(!!D.lateralView&&isW(P[i],'LATERAL')&&isW(P[i+1],'VIEW'));
 
  function scanExpr(scope,stop){
   const st=k,refs=[],preds=[];let depth=0,dS=k,dR=0,aR=0,aS=k,between=false,hasOr=false,lit=false;
@@ -1304,6 +1845,10 @@ function parseSQL(src,D=DIALECTS[0]){
    if(t.t==='str'||t.t==='num'||t.t==='par')lit=true;
    /* a cast: the type name after :: is not a column */
    if(D.cast&&isOp(t,'::')){k++;if(P[k]&&(P[k].t==='word'||P[k].t==='id')){k++;while(isOp(P[k],'.')&&P[k+1]&&P[k+1].t!=='op')k+=2}continue}
+   /* Snowflake, Databricks: a path into semi-structured data (t.v:customer.name) or a :name parameter, not columns */
+   if(D.colonPath&&isOp(t,':')&&P[k+1]&&P[k+1].t!=='op'&&P[k+1].t!=='str'){k+=2;while(isOp(P[k],'.')&&P[k+1]&&(P[k+1].t==='word'||P[k+1].t==='id'))k+=2;continue}
+   /* a named argument: input => t.v */
+   if((t.t==='word'||t.t==='id')&&isOp(P[k+1],'=>')){k+=2;continue}
    if(t.t==='word'&&(t.u==='AND'||t.u==='OR')){
     if(t.u==='AND'&&between){between=false;k++;continue}
     if(depth===0){if(t.u==='OR')hasOr=true;preds.push({si:dS,ei:k-1,refs:refs.slice(dR)});dS=k+1;dR=refs.length}
@@ -1311,7 +1856,7 @@ function parseSQL(src,D=DIALECTS[0]){
    if(isW(t,'BETWEEN'))between=true;
    if(t.t==='id'||(t.t==='word'&&!D.exprkw.has(t.u))){
     let j=k;const parts=[t];
-    while(isOp(P[j+1],'.')&&P[j+2]&&(P[j+2].t==='id'||P[j+2].t==='word'||isOp(P[j+2],'*'))){parts.push(P[j+2]);j+=2}
+    while(isOp(P[j+1],'.')&&P[j+2]&&(P[j+2].t==='id'||P[j+2].t==='word'||isOp(P[j+2],'*')||(D.stages&&P[j+2].t==='par'))){parts.push(P[j+2]);j+=2}
     /* Oracle outer join: col(+) marks the optional side */
     const plus=!!D.outerPlus&&isOp(P[j+1],'(')&&isOp(P[j+2],'+')&&isOp(P[j+3],')');
     if(!plus&&isOp(P[j+1],'(')){k=j+1;continue}
@@ -1324,23 +1869,38 @@ function parseSQL(src,D=DIALECTS[0]){
  }
  function parseName(){
   const st=P[k];if(!isName(st))err('Expected a table name');
-  const parts=[clean(P[k++])];
-  while(atOp('.')){k++;if(atOp('.')){parts.push('');continue}const t=P[k];if(!t||(t.t!=='id'&&t.t!=='word'))err('Expected a name after "."');parts.push(clean(t));k++}
-  /* Oracle database link: table@link */
-  if(D.dblink&&atOp('@')&&P[k+1]&&(P[k+1].t==='word'||P[k+1].t==='id')){k+=2;while(atOp('.')&&P[k+1]&&P[k+1].t!=='op')k+=2}
+  /* BigQuery: `project.dataset.table` is one quoted name of three parts */
+  const parts=[],add=t=>{const v=clean(t);if(D.btPath&&t.t==='id'&&v.includes('.'))parts.push(...v.split('.'));else parts.push(v)};add(P[k++]);
+  while(atOp('.')){k++;if(atOp('.')){parts.push('');continue}const t=P[k];if(!t||(t.t!=='id'&&t.t!=='word'))err('Expected a name after "."');add(t);k++}
+  /* BigQuery wildcard table: dataset.events_* */
+  if(D.wildTable&&atOp('*')&&P[k].s===P[k-1].e){parts[parts.length-1]+='*';k++}
+  /* Oracle database link: table@link; Databricks Delta version: table@v12 */
+  if((D.dblink||D.atVersion)&&atOp('@')&&P[k+1]&&(P[k+1].t==='word'||P[k+1].t==='id'||P[k+1].t==='num')){k+=2;while(atOp('.')&&P[k+1]&&P[k+1].t!=='op')k+=2}
   return{parts,s:st.s}}
  function parseAlias(){
   if(at('AS')){k++;const t=P[k];if(!t||(t.t!=='id'&&t.t!=='word'&&t.t!=='str'))err('Expected an alias after AS');k++;return clean(t)}
   if(isName(P[k])){return clean(P[k++])}
   return null}
  /* TABLESAMPLE / USING SAMPLE / SAMPLE arguments: a size, a method, parentheses, REPEATABLE (seed) */
- function skipSample(){for(let g=0;g<10;g++){if(atOp('('))skipParens();else if((P[k]&&P[k].t==='num')||atOp('%')||at('PERCENT','ROWS','BLOCK','SYSTEM','BERNOULLI','RESERVOIR','REPEATABLE','SEED'))k++;else break}}
+ function skipSample(){for(let g=0;g<10;g++){if(atOp('('))skipParens();else if((P[k]&&P[k].t==='num')||atOp('%')||at('PERCENT','ROW','ROWS','BLOCK','SYSTEM','BERNOULLI','RESERVOIR','REPEATABLE','SEED'))k++;else break}}
+ /* one value after AS OF: a literal, a function call, keywords (INTERVAL 1 DAY), joined by + - || */
+ function skipTerm(){for(let g=0;g<50;g++){const t=P[k];if(!t)return;
+  if(isOp(t,'(')){skipParens();continue}
+  if(t.t==='str'||t.t==='num'||t.t==='par'||(t.t==='op'&&['+','-','||','::','.'].includes(t.v))){k++;continue}
+  if((t.t==='word'||t.t==='id')&&(isOp(P[k+1],'(')||(t.t==='word'&&D.exprkw.has(t.u)&&!D.res.has(t.u)))){k++;continue}
+  return}}
  function skipHints(){for(;;){
   if(D.tableHints&&at('WITH')&&isOp(P[k+1],'(')){k++;skipParens();continue}
   if(D.tableHints&&atOp('(')&&P[k+1]&&HINTS.has(P[k+1].u)){skipParens();continue}
   if(at('TABLESAMPLE')){k++;skipSample();continue}
   if(D.usingSample&&at('USING')&&isW(P[k+1],'SAMPLE')){k+=2;skipSample();continue}
-  if(D.oraSample&&at('SAMPLE')&&(isOp(P[k+1],'(')||isW(P[k+1],'BLOCK'))){k++;skipSample();continue}
+  if((D.oraSample||D.sample)&&at('SAMPLE')&&(isOp(P[k+1],'(')||isW(P[k+1],'BLOCK','ROW','BERNOULLI','SYSTEM'))){k++;skipSample();continue}
+  /* time travel. Snowflake: AT | BEFORE (…), CHANGES (…). Databricks: [FOR] VERSION | TIMESTAMP AS OF …. BigQuery: FOR SYSTEM_TIME AS OF … */
+  if(D.timeTravel==='sf'&&at('AT','BEFORE','CHANGES')&&isOp(P[k+1],'(')){k++;skipParens();continue}
+  if(D.timeTravel==='delta'||D.timeTravel==='bq'){const f=at('FOR')?1:0,w=D.timeTravel==='bq'?['SYSTEM_TIME']:['SYSTEM_TIME','SYSTEM_VERSION','TIMESTAMP','VERSION'];
+   if((f||D.timeTravel==='delta')&&isW(P[k+f],...w)&&isW(P[k+f+1],'AS')&&isW(P[k+f+2],'OF')){k+=f+3;skipTerm();continue}}
+  /* BigQuery: UNNEST(…) AS x WITH OFFSET [AS] pos */
+  if(D.withOffset&&at('WITH')&&isW(P[k+1],'OFFSET')){k+=2;parseAlias();continue}
   if(D.systemTime&&at('FOR')&&isW(P[k+1],'SYSTEM_TIME')){k+=2;while(P[k]&&!isName(P[k])&&!joinAt(k)&&!stopCond(k))k++;continue}
   /* Oracle flashback: AS OF TIMESTAMP | SCN expr, VERSIONS BETWEEN … AND … */
   if(D.asOf&&at('AS')&&isW(P[k+1],'OF')){k+=2;if(at('TIMESTAMP','SCN'))k++;if(atOp('('))skipParens();else{k++;if(atOp('('))skipParens()}continue}
@@ -1356,7 +1916,7 @@ function parseSQL(src,D=DIALECTS[0]){
   else if(n.parts&&n.parts.length){const p=n.parts.filter(Boolean).map(x=>x.toLowerCase());scope.keys[p.join('.')]=n;scope.keys[p[p.length-1]]=scope.keys[p[p.length-1]]||n;if(p.length>1)scope.keys[p.slice(-2).join('.')]=n}
   return n}
  /* PIVOT / UNPIVOT (…) [AS] p: the rows of n are read through the alias p */
- const pivot=(scope,n)=>{if(at('PIVOT','UNPIVOT')){k++;if(at('INCLUDE','EXCLUDE')&&isW(P[k+1],'NULLS'))k+=2;skipParens();const a=parseAlias();if(a)scope.keys[a.toLowerCase()]=n}};
+ const pivot=(scope,n)=>{if(at('PIVOT','UNPIVOT')||(D.matchRec&&at('MATCH_RECOGNIZE'))){k++;if(at('INCLUDE','EXCLUDE')&&isW(P[k+1],'NULLS'))k+=2;skipParens();const a=parseAlias();if(a)scope.keys[a.toLowerCase()]=n}};
  /* a column list after an alias: t AS x (a, b) */
  const colList=()=>{if(D.colAlias&&atOp('(')&&!(D.tableHints&&P[k+1]&&HINTS.has(P[k+1].u)))skipParens()};
  function parsePrimary(scope){
@@ -1374,18 +1934,30 @@ function parseSQL(src,D=DIALECTS[0]){
   /* DuckDB reads a file named in a string: FROM 'sales.parquet' */
   if(t.t==='str'&&D.fileTables){k++;const name=clean(t),stem=name.replace(/^.*[\/\\]/,'').replace(/\..*$/,'')||name;skipHints();const alias=parseAlias();colList();skipHints();
    return{leaf:mkNode(scope,{kind:'table',file:true,name,short:stem,parts:[stem],alias,s:t.s,e:P[k-1].e})}}
+  /* Snowflake: TABLE(FLATTEN(…)) is named after the function inside */
+  const tbl=D.tableFn&&at('TABLE')&&isOp(P[k+1],'(')?P[k]:null;if(tbl)k+=2;
   const nm=parseName();let kind='table',args=[];
   if(atOp('(')&&!(D.tableHints&&P[k+1]&&HINTS.has(P[k+1].u))){k++;args=scanExpr(scope,()=>false).refs;if(!atOp(')'))err('Expected ")" after function arguments');k++;kind='func'}
+  if(tbl){if(!atOp(')'))err('Expected ")" to close TABLE(…)');k++;kind='func'}
+  /* BigQuery: FROM t, t.items AS i reads the array t.items, as UNNEST(t.items) would: a LATERAL link to t */
+  let path=null;
+  if(D.pathUnnest&&kind==='table'&&nm.parts.length>1){const q=nm.parts[0].toLowerCase();for(let s=scope;s;s=s.parent)if(s.keys[q]){path={qual:nm.parts[0],col:nm.parts.slice(1).join('.'),s:nm.s,e:P[k-1].e,scope};break}}
+  if(path){scope.refs.push(path);args=[path];kind='func'}
+  /* Snowflake stage: FROM @stage/path (FILE_FORMAT => …) reads files */
+  const stage=!!D.stages&&nm.parts[0][0]==='@';if(stage)kind='table';
   if(kind==='func'&&D.lateral&&at('WITH')&&isW(P[k+1],'ORDINALITY'))k+=2;
   if(D.only&&atOp('*'))k++;
   skipHints();const alias=parseAlias();if(kind==='func'&&atOp('('))skipParens();else if(alias)colList();skipHints();
-  const full=nm.parts.filter(Boolean).join('.'),short=nm.parts[nm.parts.length-1];
-  const cte=kind==='table'&&nm.parts.length===1?findCTE(scope,short):null;
-  const n=mkNode(scope,{kind:cte?'cte':kind,name:full,short,parts:nm.parts,alias,s:nm.s,e:P[k-1].e,cte,argRefs:args});
+  const full=nm.parts.filter(Boolean).join('.'),short=stage?nm.parts[0].replace(/\/.*$/,''):nm.parts[nm.parts.length-1];
+  const cte=kind==='table'&&nm.parts.length===1&&!stage?findCTE(scope,short):null;
+  const n=mkNode(scope,{kind:cte?'cte':kind,name:full,short,parts:nm.parts,alias,s:tbl?tbl.s:nm.s,e:P[k-1].e,cte,argRefs:args});
+  if(path)n.lateral=true;if(stage)n.file=true;
   pivot(scope,n);
   return{leaf:n}}
  function mkJoin(scope,type,kw,on,left,right,j){
-  const lat=!!(right.leaf&&right.leaf.lateral);
+  /* FROM a, LATERAL f(a.x) g JOIN b …: after a comma, the first table of the right side says whether it is LATERAL */
+  const lead=t=>t.leaf||lead(t.join.left);
+  const lat=!!(right.leaf?right.leaf.lateral:type==='COMMA'&&lead(right).lateral);
   if(lat)type=type==='LEFT'?'LEFT LATERAL':type==='INNER'||type==='CROSS'||type==='COMMA'?'LATERAL':type;
   const J={id:'j'+joins.length,scope,type,kw,on,left,right,nested:!right.leaf};if(lat)J.lateral=true;if(j&&j.natural)J.natural=true;joins.push(J);return{join:J}}
  /* everything the parse of a join's right side adds, so it can be undone (MySQL: a JOIN without ON) */
@@ -1397,6 +1969,10 @@ function parseSQL(src,D=DIALECTS[0]){
    const kw={s:P[k].s,e:P[k+j.n-1].e};k+=j.n;
    if(j.bare&&!(D.onOptional&&j.type==='CROSS')){left=mkJoin(scope,j.type,kw,null,left,parsePrimary(scope),j);continue}
    const m=saveAt(scope);let right=parseSource(scope);
+   /* Snowflake: ASOF JOIN r MATCH_CONDITION (l.ts >= r.ts) [ON …] */
+   if(D.matchCond&&at('MATCH_CONDITION')){const mc=P[k++],x=scanExpr(scope,stopCond);let refs=x.refs,e=x.e??mc.e,lit=x.lit;
+    if(at('ON')){k++;const y=scanExpr(scope,stopCond);refs=[...refs,...y.refs];e=y.e??e;lit=lit||y.lit}
+    left=mkJoin(scope,j.type,kw,{s:mc.s,e,refs,lit},left,right,j);continue}
    if(D.using&&at('USING')&&isOp(P[k+1],'(')){
     const u=P[k++],o=k;skipParens();const cols=P.slice(o+1,k-1).filter(t=>t.t==='word'||t.t==='id').map(clean);
     left=mkJoin(scope,j.type,kw,{s:u.s,e:P[k-1].e,refs:[],lit:false,using:cols},left,right,j);continue}
@@ -1407,7 +1983,18 @@ function parseSQL(src,D=DIALECTS[0]){
    const on=P[k++],ex=scanExpr(scope,stopCond);
    left=mkJoin(scope,j.type==='CROSS'?'INNER':j.type,kw,{s:on.s,e:ex.e??on.e,refs:ex.refs,lit:ex.lit},left,right,j)}
   return left}
- function parseFrom(scope){let tree=parseSource(scope);while(atOp(',')){const c=P[k++];tree=mkJoin(scope,'COMMA',{s:c.s,e:c.e},null,tree,parseSource(scope))}scope.from=tree}
+ function parseFrom(scope){let tree=parseSource(scope);while(atOp(',')){const c=P[k++];tree=mkJoin(scope,'COMMA',{s:c.s,e:c.e},null,tree,parseSource(scope))}
+  /* Databricks: LATERAL VIEW [OUTER] explode(t.items) v [AS] c1, c2, after the whole FROM list */
+  while(D.lateralView&&at('LATERAL')&&isW(P[k+1],'VIEW')){const l0=P[k];k+=2;const outer=at('OUTER');if(outer)k++;const kw={s:l0.s,e:P[k-1].e};
+   const nm=parseName();if(!atOp('('))err('Expected "(" after the LATERAL VIEW function');k++;
+   const args=scanExpr(scope,()=>false).refs;if(!atOp(')'))err('Expected ")" after function arguments');k++;
+   const alias=isName(P[k])&&!at('AS')?clean(P[k++]):null;if(at('AS'))k++;
+   const cols=[];while(isName(P[k])||(P[k]&&P[k].t==='id')){cols.push(clean(P[k++]));if(atOp(',')&&P[k+1]&&(P[k+1].t==='word'||P[k+1].t==='id'))k++;else break}
+   const n=mkNode(scope,{kind:'func',name:nm.parts.filter(Boolean).join('.'),short:nm.parts[nm.parts.length-1],parts:nm.parts,alias,s:nm.s,e:P[k-1].e,argRefs:args,lateral:true});
+   /* the columns it makes can be read as structs: item.sku */
+   n.cols=cols.map(c=>c.toLowerCase());for(const c of n.cols)scope.keys[c]=scope.keys[c]||n;
+   tree=mkJoin(scope,outer?'LEFT':'INNER',kw,null,tree,{leaf:n})}
+  scope.from=tree}
  function parseCTEs(scope){
   k++;if(D.recursive&&at('RECURSIVE'))k++;
   for(;;){const nt=P[k];if(!nt||(nt.t!=='word'&&nt.t!=='id'))err('Expected a CTE name');k++;
@@ -1431,6 +2018,7 @@ function parseSQL(src,D=DIALECTS[0]){
    if(at('DISTINCT','ALL')){const d=at('DISTINCT');k++;
     if(d&&D.distinctOn&&at('ON')&&isOp(P[k+1],'(')){k+=2;scanExpr(scope,()=>false);if(!atOp(')'))err('Expected ")" after DISTINCT ON');k++}continue}
    if(inSet(P[k],D.selMods)){k++;continue}
+   if(D.selectAs&&at('AS')&&isW(P[k+1],'STRUCT','VALUE')){k+=2;continue}
    break}
   if(D.top&&at('TOP')){k++;if(atOp('('))skipParens();else k++;if(at('PERCENT'))k++;if(at('WITH')&&isW(P[k+1],'TIES'))k+=2}
   for(;;){const ex=scanExpr(scope,stopSel);if(ex.s==null)err('Expected a column in the SELECT list');mkItem(scope,ex);if(atOp(',')){k++;continue}break}}
@@ -1458,6 +2046,8 @@ function parseSQL(src,D=DIALECTS[0]){
   if(at('ORDER')&&(isW(P[k+1],'BY')||(D.connectBy&&isW(P[k+1],'SIBLINGS')&&isW(P[k+2],'BY')))){k+=isW(P[k+1],'BY')?2:3;scanExpr(scope,i=>stopClause(i)&&!isW(P[i],'OFFSET'))}
   for(;;){
    if(at('OFFSET')||(D.limit&&at('LIMIT'))||(D.fetch&&at('FETCH'))){k++;scanExpr(scope,stopClause);continue}
+   if(sparkBy(k)){k+=2;scanExpr(scope,stopClause);continue}
+   if(D.window&&at('WINDOW')){k++;scanExpr(scope,stopClause);continue}
    /* FOR XML / JSON (T-SQL), FOR UPDATE | SHARE [OF t] [NOWAIT | SKIP LOCKED], LOCK IN SHARE MODE (MySQL) */
    if(at('FOR')){k++;scanExpr(scope,i=>stopClause(i)&&!isW(P[i],'UPDATE','SHARE'));continue}
    if(D.indexHints&&at('LOCK')&&isW(P[k+1],'IN')){k+=4;continue}
@@ -1485,7 +2075,11 @@ function analyse(src,D=DIALECTS[0]){
  const codes=a=>a.slice(0,4).map(n=>'<code>'+esc(disp(n))+'</code>').join(', ')+(a.length>4?', …':'');
  function lookup(scope,q){const l=q.toLowerCase(),p=l.split('.');
   for(let s=scope;s;s=s.parent){if(s.keys[l])return s.keys[l];if(p.length>1){const a=s.keys[p.slice(-2).join('.')];if(a)return a;const b=s.keys[p[p.length-1]];if(b&&!b.alias)return b}}return null}
- for(const sc of scopes)for(const r of sc.refs){r.node=r.qual?lookup(sc,r.qual):(sc.nodes.length===1?sc.nodes[0]:null)}
+ /* Databricks, BigQuery: o.customer.name reads the field name of the struct column customer of o */
+ const field=(sc,q)=>{const p=q.split('.');for(let i=p.length-1;i>=1;i--){const n=lookup(sc,p.slice(0,i).join('.'));if(n)return n}return null};
+ /* a column written without its table belongs to the only table of its query, or to the LATERAL VIEW that makes a column of that name */
+ const made=(sc,c)=>{const l=c.toLowerCase();return sc.nodes.find(n=>n.cols&&n.cols.includes(l))||null};
+ for(const sc of scopes)for(const r of sc.refs){r.node=r.qual?(lookup(sc,r.qual)||(D.structs?field(sc,r.qual):null)):(sc.nodes.length===1?sc.nodes[0]:made(sc,r.col))}
  for(const sc of scopes)for(const r of sc.refs)if(r.node)r.node.refs.push(r);
  for(const sc of scopes)for(const it of sc.items){
   const ns=it.star&&!it.refs.length?sc.nodes:uniq(it.refs.map(r=>r.node).filter(Boolean));
@@ -1495,7 +2089,9 @@ function analyse(src,D=DIALECTS[0]){
   for(const r of cands)if(r.node&&L.includes(r.node))return r.node;return null};
  for(const J of joins){J.L=leaves(J.left);J.R=leaves(J.right);
   /* PostgreSQL, DuckDB…: a function in FROM that reads a table on its left is implicitly LATERAL (unnest(t.tags)) */
-  if(D.lateral&&(J.type==='COMMA'||(J.type==='CROSS'&&J.R.length===1))&&J.R[0].kind==='func'&&corr(J.L,J.R[0])){J.type='LATERAL';J.lateral=true}}
+  if(D.lateral&&(J.type==='COMMA'||(J.type==='CROSS'&&J.R.length===1))&&J.R[0].kind==='func'&&corr(J.L,J.R[0])){J.type='LATERAL';J.lateral=true}
+  /* BigQuery: [LEFT] JOIN UNNEST(t.items) ON TRUE */
+  else if(D.pathUnnest&&(J.type==='INNER'||J.type==='LEFT')&&J.R.length===1&&J.R[0].kind==='func'&&corr(J.L,J.R[0])){J.type=J.type==='LEFT'?'LEFT LATERAL':'LATERAL';J.lateral=true}}
  const mark=(t,nl)=>{if(t.leaf){if(nl)t.leaf.nullable=true;return}const J=t.join,y=J.type;mark(J.left,nl||optL(y));mark(J.right,nl||optR(y))};
  scopes.forEach(sc=>{if(sc.from)mark(sc.from,false)});
  const addEdge=(a,b,J)=>{if(!a||!b||a===b)return;if(edges.some(e=>e.J===J&&((e.a===a&&e.b===b)||(e.a===b&&e.b===a))))return;
@@ -1591,12 +2187,18 @@ function formatSQL(src,D=DIALECTS[0]){
   if(t.t==='op'&&t.v===']'){if(st.length>1)st.pop();put(']',false);continue}
   if(t.t==='word'){
    const ji=joinOf(i);
-   if(ji){const lv=c.base+c.pend;nl(lv);let s=[];let j=i;for(let n=0;n<ji.n;n++){s.push(T[j].v);if(n<ji.n-1)j=T.indexOf(nc(j))}put(s.join(' '));i=j;if(!ji.bare)c.pend++;c.cond=-1;continue}
+   if(ji){const lv=c.base+c.pend;nl(lv);let s=[];let j=i;for(let n=0;n<ji.n;n++){s.push(T[j].v);if(n<ji.n-1)j=T.indexOf(nc(j))}put(s.join(' '));i=j;if(!ji.bare)c.pend++;c.cond=-1;c.mc=null;continue}
+   /* Snowflake ASOF: MATCH_CONDITION (…) closes the join like ON; an ON after it lines up with it */
+   if(u==='MATCH_CONDITION'&&D.matchCond){const lv=c.base+c.pend;nl(lv);c.cond=lv;c.mc=lv;c.pend=Math.max(0,c.pend-1);put(t.v);continue}
+   if(u==='ON'&&c.mc!=null){nl(c.mc);c.cond=c.mc;c.mc=null;put(t.v);continue}
    if(u==='ON'){nl(c.base+c.pend);c.cond=c.base+c.pend;c.pend=Math.max(0,c.pend-1);put(t.v);continue}
+   if(u==='LATERAL'&&D.lateralView&&isW(nc(i),'VIEW')){nl(c.base+c.pend);c.cond=-1;put(t.v);continue}
+   if(u==='EXCEPT'&&D.starExcept){let p=i-1;while(T[p]&&T[p].t==='com')p--;const x=nc(i);if(T[p]&&T[p].v==='*'&&x&&x.v==='('){put(t.v);continue}}
    if(u==='USING'&&D.using&&nc(i)&&nc(i).v==='('){c.pend=Math.max(0,c.pend-1);put(t.v);continue}
-   if(u==='WITH'&&nc(i)&&(nc(i).v==='('||isW(nc(i),'TIES','ORDINALITY','TIME','LOCAL','ROLLUP','CUBE','CHECK','NO'))){put(t.v);continue}
+   if(u==='WITH'&&nc(i)&&(nc(i).v==='('||isW(nc(i),'TIES','ORDINALITY','TIME','LOCAL','ROLLUP','CUBE','CHECK','NO','OFFSET'))){put(t.v);continue}
    if(D.connectBy&&((u==='START'&&isW(nc(i),'WITH'))||(u==='CONNECT'&&isW(nc(i),'BY')))){nl(c.base);c.clause=u;c.pend=0;c.cond=c.base+1;put(t.v);i=T.indexOf(nc(i));put(T[i].v);continue}
-   if(D.fmt.has(u)||((u==='GROUP'||u==='ORDER')&&isW(nc(i),'BY')&&!isW(T[i-1],'WITHIN','OVER')&&!(st.length>1&&c.clause==null&&u==='ORDER'))){
+   const by=u==='GROUP'||u==='ORDER'||(D.sparkBy&&(u==='CLUSTER'||u==='DISTRIBUTE'||u==='SORT'));
+   if(D.fmt.has(u)||(by&&isW(nc(i),'BY')&&!isW(T[i-1],'WITHIN','OVER')&&!(st.length>1&&c.clause==null&&u!=='GROUP'))){
     if(u==='ORDER'&&c.clause===null&&st.length>1){put(t.v);continue}
     nl(c.base);c.clause=u;c.pend=0;c.cond=u==='WHERE'||u==='HAVING'||u==='QUALIFY'?c.base+1:-1;put(t.v);
     if(u==='SELECT'){const x=nc(i);if(!(x&&x.t==='op'&&x.v==='*'&&!nc(T.indexOf(x))))nl(c.base+1)}
@@ -1700,7 +2302,11 @@ function run(){
 }
 /* signs of a dialect, tried in this order when the query can't be read: one is offered only if the query then reads.
    Never switched silently: the same text can be valid in two dialects and draw differently. */
-const SIGNS=[['mysql',/`/],
+const SIGNS=[
+ ['bigquery',/`[\w-]+\.[\w-]+(?:\.[\w-]+)?`|\bSELECT\s+(?:DISTINCT\s+)?AS\s+(?:STRUCT|VALUE)\b|\bWITH\s+OFFSET\b|\bSAFE_CAST\s*\(|\bFOR\s+SYSTEM_TIME\s+AS\s+OF\b|'''|"""/i],
+ ['databricks',/\bLATERAL\s+VIEW\b|\bLEFT\s+(?:SEMI|ANTI)\s+JOIN\b|\b(?:VERSION|TIMESTAMP)\s+AS\s+OF\b|\$\{\w+\}|\b(?:DISTRIBUTE|CLUSTER|SORT)\s+BY\b/i],
+ ['mysql',/`/],
+ ['snowflake',/\bFLATTEN\s*\(|\bMATCH_CONDITION\b|\bMATCH_RECOGNIZE\b|\w:\w+(?:\.\w+)*::|\b(?:AT|BEFORE)\s*\(\s*(?:TIMESTAMP|OFFSET|STATEMENT)\s*=>|\bFROM\s+@|^\s*\/\//im],
  ['oracle',/\(\s*\+\s*\)|\bCONNECT\s+BY\b|\bROWNUM\b|\bMINUS\b|\bNVL\s*\(|\bFROM\s+DUAL\b|\bq'[[{(<]/i],
  ['duckdb',/\bQUALIFY\b|\bASOF\b|\b(?:SEMI|ANTI|POSITIONAL)\s+JOIN\b|\bUSING\s+SAMPLE\b|\bFROM\s+'[^']+\.(?:parquet|csv|json)'/i],
  ['postgres',/\$\$|::|\bLIMIT\s+(?:\d|ALL\b)|\bILIKE\b|\bLATERAL\b|\bUSING\s*\(|\bNATURAL\s+(?:\w+\s+)*JOIN\b|\bDISTINCT\s+ON\b/i],
@@ -2213,7 +2819,7 @@ function joinInfo(J){
    'CROSS APPLY':`Evaluates ${R} once per row of ${L}; rows with no result are dropped.`,'OUTER APPLY':`Evaluates ${R} once per row of ${L}; rows are kept even with no result.`,
    LATERAL:`LATERAL: ${R} is evaluated once per row of ${L} and can read its columns; rows with no result are dropped.`,'LEFT LATERAL':`LATERAL: ${R} is evaluated once per row of ${L} and can read its columns; rows are kept even with no result.`,
    SEMI:`Keeps the rows of ${L} that have at least one match in ${R}, without duplicating them; no column of ${R} is returned (like EXISTS).`,ANTI:`Keeps the rows of ${L} that have no match in ${R} (like NOT EXISTS).`,
-   ASOF:`Pairs each row of ${L} with the nearest row of ${R} by the inequality in the ON clause (time series); rows with no match are dropped.`,'LEFT ASOF':`Pairs each row of ${L} with the nearest row of ${R} by the inequality in the ON clause; rows with no match are kept.`,
+   ASOF:`Pairs each row of ${L} with the nearest row of ${R} by the inequality in the ON clause (time series); rows with no match are dropped.`,'LEFT ASOF':`Pairs each row of ${L} with the nearest row of ${R} by the inequality in the ${A&&A.dialect.matchCond?'MATCH_CONDITION':'ON'} clause; rows with no match are kept.`,
    POSITIONAL:`Pairs the rows of ${L} and ${R} by position: the first with the first, and so on.`,
    COMMA:J.cartesian?`Old-style comma join with no linking condition in WHERE: Cartesian product of ${L} and ${R}.`:`Old-style comma join; the link between ${L} and ${R} is in the WHERE clause.`}[J.type]||'';
   if(J.nested&&J.on)p+=` <b>Nested join:</b> the right side is a block of ${J.R.length} tables joined together first (${lnBtn(J.right.join?J.R[0].s:J.kw.s)}), and this ON clause on ${lnBtn(J.on.s)} attaches the whole block.`;

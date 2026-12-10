@@ -3020,7 +3020,7 @@ function setDialect(id){if(!isReady(id))return;DEF_DIALECT=id;try{localStorage.s
 
 /* ---- help: what the tool does, the demo video, version and credits.
    The video (Demo/video/sql-visualizer-demo.mp4, next to this page) is only fetched once the help is opened ---- */
-const APP_VERSION='1.4.1',VIDEO='Demo/video/sql-visualizer-demo.mp4';
+const APP_VERSION='1.5.0',VIDEO='Demo/video/sql-visualizer-demo.mp4';
 {const dlg=$('help'),v=$('hvid'),btn=$('helpb');let back=null;
  $('hver').textContent='version '+APP_VERSION;$('hvlink').href=VIDEO;
  const open=()=>{back=document.activeElement;if(!v.getAttribute('src')){v.preload='metadata';v.src=VIDEO}dlg.hidden=false;$('hclose').focus()};

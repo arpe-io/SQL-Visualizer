@@ -8,7 +8,7 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 
 ## Features
 
-- **Dialects** — the *Dialect* chip in the header opens a panel of SQL dialects that can be hidden again. Five are read: T-SQL (SQL Server, Azure SQL, Fabric, Synapse; the default), PostgreSQL (also Redshift, Greenplum), Oracle, MySQL / MariaDB and DuckDB. Snowflake, Databricks SQL, BigQuery, Db2, SAP HANA, Teradata and ClickHouse are listed as planned. Each tab keeps its own dialect (saved with it); a new tab takes the last one chosen. When a query can't be read and shows clear signs of another dialect that does read it (backticks, `(+)`, `::`, `LIMIT`, `QUALIFY`…), the page offers to switch; it never switches by itself. See [docs/dialects-plan.md](docs/dialects-plan.md).
+- **Dialects** — the *Dialect* chip in the header opens a panel of SQL dialects that can be hidden again. Eight are read: T-SQL (SQL Server, Azure SQL, Fabric, Synapse; the default), PostgreSQL (also Redshift, Greenplum), Oracle, MySQL / MariaDB, DuckDB, Snowflake, Databricks SQL (also Spark SQL) and BigQuery. Db2, SAP HANA, Teradata and ClickHouse are listed as planned. Each tab keeps its own dialect (saved with it); a new tab takes the last one chosen. When a query can't be read and shows clear signs of another dialect that does read it (backticks, `(+)`, `::`, `LIMIT`, `QUALIFY`…), the page offers to switch; it never switches by itself. See [docs/dialects-plan.md](docs/dialects-plan.md).
 - **Help** — the *Help* button (or <kbd>F1</kbd>) shows what the tool does, the demo video (fetched only then), the version, the author and links to LinkedIn, the source code and the issues.
 - **Full screen** — a *Full screen* button in the header when the page is opened on its own (a page that embeds it in a frame offers its own button).
 - **Live graph** — edit or paste a query and the graph is rebuilt as you type (250 ms debounce). If the query can't be read yet, the last good graph is kept and the error is underlined in the code.
@@ -25,11 +25,11 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 - **Tabs** — several queries side by side, rename with double-click / ✎ / F2, close with undo.
 - **Undo / redo** per tab (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), including Format / Clear.
 - **Editor zoom** — Ctrl + wheel over the query enlarges or shrinks its text (60 % to 300 %), Ctrl+0 in the query restores the normal size; the size is kept in the browser.
-- **Samples** — six queries, written for each of the five dialects:
+- **Samples** — six queries, written for each of the eight dialects:
   - *CTE*: three chained CTEs;
   - *TPC-H Q8*: eight tables joined in `WHERE`, and a derived table;
   - *TPC-DS Q72*: eleven tables, inner and outer joins;
-  - *EF Core*: a query as Entity Framework Core writes it, with derived tables and subqueries (SQL Server, Npgsql, Oracle and Pomelo MySQL providers; DuckDB has no EF Core provider in common use, so its version is the PostgreSQL text with DuckDB parameters);
+  - *EF Core*: a query as Entity Framework Core writes it, with derived tables and subqueries (SQL Server, Npgsql, Oracle and Pomelo MySQL providers; DuckDB, Snowflake, Databricks and BigQuery have no EF Core provider in common use, so their version is the PostgreSQL text with their own quoting and parameters);
   - *DSS*: a 22-table data-warehouse query from a reporting tool (for Oracle, written the way such tools write it there: joins in `WHERE`, the outer one with `(+)`);
   - *INDUS*: 41 tables with nested joins and key/value properties.
 
@@ -45,14 +45,17 @@ A single-file web page by [arpe.io](https://arpe.io) that draws the join structu
 
 `INNER` / `LEFT` / `RIGHT` / `FULL [OUTER] JOIN`, join hints (`LOOP`, `HASH`, `MERGE`, `REMOTE`), nested joins whose `ON` clause comes after the nested block, `CROSS JOIN`, `CROSS` / `OUTER APPLY`, old-style comma joins (linked through `WHERE`), `IN` / `EXISTS` / `ANY` / `ALL` / scalar subqueries, derived tables, `VALUES` lists, CTEs (`WITH`), `UNION` / `EXCEPT` / `INTERSECT` branches, table hints (`WITH (NOLOCK)`, `(NOLOCK)`), `TABLESAMPLE`, `FOR SYSTEM_TIME`, `PIVOT` / `UNPIVOT`, `TOP`, bracketed and quoted identifiers, `N'…'` strings and comments.
 
-### PostgreSQL, Oracle, MySQL / MariaDB, DuckDB
+### PostgreSQL, Oracle, MySQL / MariaDB, DuckDB, Snowflake, Databricks SQL, BigQuery
 
-All four: `USING (…)` (the left table holding the columns is not written: the one named after them, `customers` for `customer_id`, else one whose column of that name is written elsewhere, else the first table), `NATURAL JOIN` (with an insight: the keys are implicit), `LATERAL` subqueries and functions (drawn like `APPLY`; a function in `FROM` that reads a table on its left, such as `unnest(t.tags)`, is LATERAL too), `WITH RECURSIVE`, `FETCH FIRST`, `FOR UPDATE`, and their own reserved words, so that `LIMIT` is not taken for an alias.
+All of them, where the engine has it (BigQuery has no `NATURAL JOIN`, Databricks and BigQuery no `FETCH FIRST`): `USING (…)` (the left table holding the columns is not written: the one named after them, `customers` for `customer_id`, else one whose column of that name is written elsewhere, else the first table), `NATURAL JOIN` (with an insight: the keys are implicit), `LATERAL` subqueries and functions (drawn like `APPLY`; a function in `FROM` that reads a table on its left, such as `unnest(t.tags)`, is LATERAL too), `WITH RECURSIVE`, `FETCH FIRST`, `FOR UPDATE`, and their own reserved words, so that `LIMIT` is not taken for an alias.
 
 - **PostgreSQL**: `LIMIT` / `OFFSET`, `::` casts, JSON and array operators (`->>`, `#>`, `@>`…), `$1` parameters, `$$…$$` and `$tag$…$tag$` strings, `E'…'` strings, `DISTINCT ON`, `FROM ONLY`, `WITH ORDINALITY`, `TABLESAMPLE`, column aliases `AS t(a, b)`, `AS [NOT] MATERIALIZED`, `WINDOW`.
 - **Oracle**: outer joins written with `(+)` in `WHERE` (drawn as outer joins, the `(+)` side optional, with an insight suggesting the ANSI form), `START WITH` / `CONNECT BY` / `ORDER SIBLINGS BY`, `MINUS`, `CROSS` / `OUTER APPLY`, `q'[…]'` strings, `:name` binds, `table@dblink`, `AS OF` / `VERSIONS BETWEEN` flashback, `SAMPLE`, `PARTITION (…)`, `PIVOT` / `UNPIVOT`, `ROWNUM`.
 - **MySQL / MariaDB**: `` `name` `` identifiers, `"…"` strings and backslash escapes, `#` comments (`--` only followed by a space), `LIMIT offset, count`, `STRAIGHT_JOIN`, `JOIN` / `INNER JOIN` / `CROSS JOIN` with or without `ON` (read left to right, as MySQL does), `USE` / `FORCE` / `IGNORE INDEX`, `PARTITION (…)`, `JSON_TABLE`, `@variables`, `SQL_CALC_FOUND_ROWS` and the other `SELECT` modifiers, `WITH ROLLUP`, `LOCK IN SHARE MODE`.
 - **DuckDB**: `FROM` first (`FROM t SELECT …`, or `FROM t` alone), files read by name (`FROM 'sales.parquet'`), `ASOF [LEFT] JOIN`, `SEMI` / `ANTI JOIN` (drawn in the subquery style: the table only filters), `POSITIONAL JOIN`, `QUALIFY`, `USING SAMPLE`, `UNION [ALL] BY NAME`, `* EXCLUDE (…)`, lists, structs, `$1` parameters.
+- **Snowflake**: `LATERAL FLATTEN(input => …)` and `TABLE(FLATTEN(…))` (LATERAL links to the table they read), paths into semi-structured columns (`v:customer.name::string`, not taken for columns), `ASOF JOIN … MATCH_CONDITION (…)` (drawn as an outer ASOF join: Snowflake keeps the left rows that have no match), `QUALIFY`, time travel `AT (…)` / `BEFORE (…)` / `CHANGES (…)`, `SAMPLE` / `TABLESAMPLE`, stages read as files (`FROM @stage/path (FILE_FORMAT => …)`, columns `s.$1`), `MATCH_RECOGNIZE`, `PIVOT` / `UNPIVOT`, `START WITH` / `CONNECT BY`, `MINUS`, `TOP`, `$$…$$` strings, `//` comments, `$variables`, `* EXCLUDE (…)`.
+- **Databricks SQL** (also Spark SQL): `` `name` `` identifiers, `"…"` strings with backslash escapes, `r'…'` raw strings, `LATERAL VIEW [OUTER] explode(…)` (a LATERAL link, optional with `OUTER`; the columns it makes can be read as structs), `[LEFT] SEMI` / `[LEFT] ANTI JOIN`, `QUALIFY`, Delta time travel (`VERSION AS OF`, `TIMESTAMP AS OF`, `t@v12`), `:name` and `${var}` parameters, paths into JSON strings (`raw:owner.name`), struct fields (`o.customer.name`), `SELECT * EXCEPT (…)`, `CLUSTER` / `DISTRIBUTE` / `SORT BY`, `MINUS`, `PIVOT` / `UNPIVOT`, `TABLESAMPLE`.
+- **BigQuery**: `` `project.dataset.table` `` names (shown by the table name), `UNNEST(…)` and arrays read by their path (`FROM orders o, o.items i`): LATERAL links to the table they read, optional for `LEFT JOIN UNNEST(…) ON TRUE`; `WITH OFFSET`, wildcard tables (`events_*`), `FOR SYSTEM_TIME AS OF`, `QUALIFY`, `SELECT AS STRUCT` / `AS VALUE`, `* EXCEPT (…)` / `REPLACE (…)`, struct fields, `'''…'''`, `r'…'` and `b'…'` strings, `#` comments, `@params`.
 
 ### Limitations
 
@@ -94,7 +97,7 @@ addEventListener('message', (e) => {
   frame.contentWindow.postMessage({
     type: 'sql-visualizer:load',
     sql: 'SELECT … FROM orders o JOIN customers c ON c.id = o.customer_id',
-    dialect: 'postgres',   // optional: tsql, postgres, oracle, mysql or duckdb; otherwise the tab keeps its dialect
+    dialect: 'postgres',   // optional: tsql, postgres, oracle, mysql, duckdb, snowflake, databricks or bigquery; otherwise the tab keeps its dialect
     theme: 'dark',         // optional: light, dark, or auto (follow the system)
     name: 'My site',       // optional: the tab to fill, "Embedded query" if left out
   }, 'https://arpe-io.github.io');

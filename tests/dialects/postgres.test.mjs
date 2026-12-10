@@ -88,7 +88,7 @@ test('Format glues casts and subscripts', () => {
 });
 
 test('planned dialects fall back to T-SQL', () => {
-  assert.equal(dialectOf('snowflake').id, 'tsql');
+  assert.equal(dialectOf('db2').id, 'tsql');
   assert.equal(dialectOf('nope').id, 'tsql');
 });
 

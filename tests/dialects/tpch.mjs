@@ -191,7 +191,11 @@ export function tpchFor(sql, id) {
       .replace(/substring\((\w+) from (\d+) for (\d+)\)/g, 'substr($1, $2, $3)')
       .replace(/\) as (\w+)( \([^)]*\))?\n/g, ') $1\n');
   } else q = q.replace(/\{limit (\d+)\}/, 'limit $1');
-  if (id === 'mysql') q = q.replace(/interval '(\d+)' (day|month|year)/g, 'interval $1 $2');
+  if (id === 'mysql' || id === 'bigquery') q = q.replace(/interval '(\d+)' (day|month|year)/g, 'interval $1 $2');
+  if (id === 'snowflake') q = q.replace(/interval '(\d+)' (day|month|year)/g, "interval '$1 $2'");
+  if (id === 'snowflake' || id === 'bigquery') q = q.replace(/substring\((\w+) from (\d+) for (\d+)\)/g, 'substr($1, $2, $3)');
+  // BigQuery has no column list after a derived table's alias: Q13 names the column inside
+  if (id === 'bigquery') q = q.replace('count(o_orderkey)\n', 'count(o_orderkey) as c_count\n').replace(') as c_orders (c_custkey, c_count)', ') as c_orders');
   return q;
 }
 
